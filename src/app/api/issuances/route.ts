@@ -5,29 +5,35 @@ interface IssuancePayloadItem {
   material_id: number;
   quantity: number;
 }
-export async function GET() {
+export async function GET(req: NextRequest) {
   try {
     await ensureDatabaseReady();
-    const [rows] = await db.query<RowDataPacket[]>(`
+    const recipientIdFilter = Number(req.nextUrl.searchParams.get("recipient_id") || 0);
+    const params: unknown[] = [];
+    let whereSql = "";
+    if (recipientIdFilter > 0) {
+      whereSql = "WHERE i.recipient_id = ?";
+      params.push(recipientIdFilter);
+    }
+    const [rows] = await db.query<RowDataPacket[]>(
+      `
       SELECT
         i.id,
         i.code,
         i.recipient_id,
         r.full_name AS recipient_name,
         r.department_or_team,
-        r.phone AS recipient_phone,
         i.purpose,
         i.work_location,
-        i.issue_type,
-        i.issued_by,
-        u.full_name AS issued_by_name,
         i.issued_at
       FROM issuances i
       LEFT JOIN recipients r ON r.id = i.recipient_id
-      LEFT JOIN users u ON u.id = i.issued_by
+      ${whereSql}
       ORDER BY i.issued_at DESC, i.id DESC
-      LIMIT 100
-    `);
+      LIMIT 150
+      `,
+      params
+    );
     if (!rows.length) {
       return NextResponse.json({ issuances: [] });
     }
@@ -41,8 +47,7 @@ export async function GET() {
         m.code AS material_code,
         m.name AS material_name,
         m.unit,
-        ii.quantity,
-        ii.unit_price
+        ii.quantity
       FROM issuance_items ii
       JOIN materials m ON m.id = ii.material_id
       WHERE ii.issuance_id IN (?)
@@ -72,17 +77,14 @@ export async function POST(req: NextRequest) {
   const conn = await db.getConnection();
   try {
     const body = await req.json();
-    let recipientId = Number(body.recipient_id || 0);
-    const recipientName = String(body.recipient_name || "").trim();
-    const teamName = String(body.department_or_team || "").trim();
+    const recipientId = Number(body.recipient_id || 0);
     const purpose = String(body.purpose || "").trim();
     const workLocation = String(body.work_location || "").trim();
-    const issueType = body.issue_type === "LOAN" ? "LOAN" : "CONSUMABLE";
     const issuedBy = Number(body.issued_by || 1);
     const issuedDateRaw = String(body.issued_date || "").trim();
     const items = Array.isArray(body.items) ? (body.items as IssuancePayloadItem[]) : [];
-    if (!items.length) {
-      return NextResponse.json({ error: "Vui lòng chọn ít nhất một vật tư để cấp." }, { status: 400 });
+    if (!recipientId) {
+      return NextResponse.json({ error: "Vui lòng chọn tổ đội thi công." }, { status: 400 });
     }
     const validItems = items
       .map((it) => ({
@@ -97,7 +99,7 @@ export async function POST(req: NextRequest) {
           it.quantity > 0
       );
     if (!validItems.length) {
-      return NextResponse.json({ error: "Số lượng vật tư lấy phải lớn hơn 0." }, { status: 400 });
+      return NextResponse.json({ error: "Nhập ít nhất một loại vật tư có số lượng lớn hơn 0." }, { status: 400 });
     }
     let issuedAtDate = new Date();
     if (issuedDateRaw) {
@@ -111,25 +113,6 @@ export async function POST(req: NextRequest) {
       }
     }
     await conn.beginTransaction();
-    if (!recipientId) {
-      if (!recipientName) {
-        await conn.rollback();
-        return NextResponse.json({ error: "Vui lòng chọn hoặc nhập tên tổ đội/người nhận." }, { status: 400 });
-      }
-      const [existingRec] = await conn.query<RowDataPacket[]>(
-        `SELECT id FROM recipients WHERE full_name = ? AND is_deleted = 0 LIMIT 1`,
-        [recipientName]
-      );
-      if (existingRec.length) {
-        recipientId = Number(existingRec[0].id);
-      } else {
-        const [recInsert] = await conn.query<ResultSetHeader>(
-          `INSERT INTO recipients (full_name, department_or_team, note) VALUES (?, ?, ?)`,
-          [recipientName, teamName || recipientName, purpose || null]
-        );
-        recipientId = Number(recInsert.insertId);
-      }
-    }
     const materialIds = validItems.map((i) => i.material_id);
     const [dbMaterials] = await conn.query<RowDataPacket[]>(
       `
@@ -159,19 +142,19 @@ export async function POST(req: NextRequest) {
         await conn.rollback();
         return NextResponse.json(
           {
-            error: `Vật tư "${mat.name}" chỉ còn ${currentStock} ${mat.unit}, không đủ để cấp ${qty} ${mat.unit}.`,
+            error: `"${mat.name}" chỉ còn ${currentStock} ${mat.unit}, không đủ cấp ${qty} ${mat.unit}.`,
           },
           { status: 400 }
         );
       }
     }
-    const code = `PX-${Date.now().toString().slice(-8)}`;
+    const code = `CAP-${Date.now().toString().slice(-8)}`;
     const [issuanceRes] = await conn.query<ResultSetHeader>(
       `
       INSERT INTO issuances (code, recipient_id, purpose, work_location, issue_type, issued_by, issued_at)
-      VALUES (?, ?, ?, ?, ?, ?, ?)
+      VALUES (?, ?, ?, ?, 'CONSUMABLE', ?, ?)
       `,
-      [code, recipientId, purpose || null, workLocation || null, issueType, issuedBy, issuedAtDate]
+      [code, recipientId, purpose || null, workLocation || null, issuedBy, issuedAtDate]
     );
     const issuanceId = Number(issuanceRes.insertId);
     const deductedSummary: Array<Record<string, unknown>> = [];
@@ -206,7 +189,6 @@ export async function POST(req: NextRequest) {
         JSON.stringify({
           code,
           recipient_id: recipientId,
-          recipient_name: recipientName || undefined,
           purpose,
           work_location: workLocation,
           issued_at: issuedAtDate.toISOString(),
@@ -218,14 +200,13 @@ export async function POST(req: NextRequest) {
     return NextResponse.json(
       {
         id: issuanceId,
-        code,
-        message: "Đã cấp vật tư, trừ tồn kho tổng và lưu lịch sử thành công.",
+        message: "Đã lưu số lượng cấp hôm nay và trừ tồn kho tổng.",
       },
       { status: 201 }
     );
   } catch (error) {
     await conn.rollback();
-    const message = error instanceof Error ? error.message : "Lỗi khi cấp vật tư";
+    const message = error instanceof Error ? error.message : "Lỗi khi lưu cấp vật tư";
     return NextResponse.json({ error: message }, { status: 500 });
   } finally {
     conn.release();

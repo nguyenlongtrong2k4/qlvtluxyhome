@@ -93,6 +93,17 @@ export async function ensureDatabaseReady() {
       )
     `);
     await bootstrapConn.query(`
+      CREATE TABLE IF NOT EXISTS team_assigned_materials (
+        id BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+        recipient_id BIGINT UNSIGNED NOT NULL,
+        material_id BIGINT UNSIGNED NOT NULL,
+        created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+        UNIQUE KEY uq_team_material (recipient_id, material_id),
+        CONSTRAINT fk_tam_recipient FOREIGN KEY (recipient_id) REFERENCES recipients(id) ON DELETE CASCADE,
+        CONSTRAINT fk_tam_material FOREIGN KEY (material_id) REFERENCES materials(id) ON DELETE CASCADE
+      )
+    `);
+    await bootstrapConn.query(`
       CREATE TABLE IF NOT EXISTS issuances (
         id BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
         code VARCHAR(60) NOT NULL UNIQUE,
