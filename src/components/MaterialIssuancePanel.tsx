@@ -1,6 +1,21 @@
 "use client";
-import React, { useEffect, useState } from "react";
-import { Users, UserPlus, CheckSquare, Square, Save, History, Calendar, MapPin, Layers } from "lucide-react";
+import React, { useEffect, useMemo, useState } from "react";
+import {
+  Users,
+  UserPlus,
+  CheckSquare,
+  Square,
+  Save,
+  History,
+  Calendar,
+  MapPin,
+  Layers,
+  Search,
+  RotateCcw,
+  Package,
+  AlertTriangle,
+  CheckCircle2,
+} from "lucide-react";
 interface MaterialOption {
   id: number;
   code: string;
@@ -56,6 +71,7 @@ export default function MaterialIssuancePanel({
   const [selectedTeamId, setSelectedTeamId] = useState<number | null>(null);
   const [showCreateForm, setShowCreateForm] = useState<boolean>(false);
   const [editingMaterials, setEditingMaterials] = useState<boolean>(false);
+  const [materialSearch, setMaterialSearch] = useState<string>("");
   const [newTeamName, setNewTeamName] = useState<string>("");
   const [newPackageName, setNewPackageName] = useState<string>("Gói Shophouse");
   const [newLocation, setNewLocation] = useState<string>("");
@@ -75,7 +91,12 @@ export default function MaterialIssuancePanel({
         setTeams(data.teams);
         const targetId = keepSelectedId ?? selectedTeamId ?? data.teams[0]?.id ?? null;
         if (targetId) {
-          selectTeam(data.teams.find((t: ConstructionTeam) => t.id === targetId) || data.teams[0]);
+          const found = data.teams.find((t: ConstructionTeam) => t.id === targetId) || data.teams[0];
+          setSelectedTeamId(found.id);
+          setPurpose(found.department_or_team || "");
+          setWorkLocation(found.note || "");
+          setSelectedMatIds(found.assigned_materials.map((m: AssignedMaterial) => Number(m.material_id)));
+          loadHistory(found.id);
         }
       }
     } catch {}
@@ -109,6 +130,19 @@ export default function MaterialIssuancePanel({
       prev.includes(matId) ? prev.filter((id) => id !== matId) : [...prev, matId]
     );
   }
+  const filteredMaterials = useMemo(() => {
+    const q = materialSearch.trim().toLowerCase();
+    if (!q) return materials;
+    return materials.filter(
+      (m) =>
+        m.name.toLowerCase().includes(q) ||
+        m.code.toLowerCase().includes(q) ||
+        m.unit.toLowerCase().includes(q)
+    );
+  }, [materials, materialSearch]);
+  const activeItemsCount = useMemo(() => {
+    return Object.values(dailyQuantities).filter((v) => Number(v) > 0).length;
+  }, [dailyQuantities]);
   async function handleCreateTeam(e: React.FormEvent) {
     e.preventDefault();
     setFeedback(null);
@@ -131,6 +165,7 @@ export default function MaterialIssuancePanel({
       }
       setNewTeamName("");
       setNewLocation("");
+      setMaterialSearch("");
       setShowCreateForm(false);
       setFeedback({ type: "ok", text: data.message });
       await loadTeams(Number(data.id));
@@ -159,6 +194,7 @@ export default function MaterialIssuancePanel({
         return;
       }
       setEditingMaterials(false);
+      setMaterialSearch("");
       setFeedback({ type: "ok", text: data.message });
       await loadTeams(selectedTeamId);
     } catch {
@@ -211,108 +247,145 @@ export default function MaterialIssuancePanel({
     }
   }
   const activeTeam = teams.find((t) => t.id === selectedTeamId);
+  const renderMaterialPicker = () => (
+    <div className="space-y-2.5">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <div className="relative flex-1 min-w-[200px]">
+          <Search className="h-3.5 w-3.5 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
+          <input
+            type="text"
+            value={materialSearch}
+            onChange={(e) => setMaterialSearch(e.target.value)}
+            placeholder="Tìm nhanh theo tên hoặc mã vật tư..."
+            className="w-full rounded-lg border border-slate-300 bg-white pl-8 pr-3 py-1.5 text-xs text-slate-800 focus:border-blue-500 focus:outline-none"
+          />
+        </div>
+        <span className="text-xs font-medium text-blue-700 bg-blue-50 border border-blue-200 rounded-full px-2.5 py-1">
+          Đã chọn: {selectedMatIds.length} loại
+        </span>
+      </div>
+      <div className="grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-3 max-h-52 overflow-y-auto rounded-lg border border-slate-200 bg-white p-2.5">
+        {filteredMaterials.length === 0 ? (
+          <div className="col-span-full py-4 text-center text-xs text-slate-400">
+            Không tìm thấy vật tư phù hợp.
+          </div>
+        ) : (
+          filteredMaterials.map((m) => {
+            const checked = selectedMatIds.includes(m.id);
+            return (
+              <button
+                key={m.id}
+                type="button"
+                onClick={() => toggleMaterialChoice(m.id)}
+                className={`flex items-center justify-between gap-2 rounded-lg border px-3 py-2 text-left text-xs transition ${
+                  checked
+                    ? "border-blue-500 bg-blue-50/90 text-blue-950 font-semibold shadow-2xs"
+                    : "border-slate-200 bg-white text-slate-700 hover:bg-slate-50"
+                }`}
+              >
+                <span className="flex items-center gap-2 min-w-0">
+                  {checked ? (
+                    <CheckSquare className="h-4 w-4 shrink-0 text-blue-600" />
+                  ) : (
+                    <Square className="h-4 w-4 shrink-0 text-slate-400" />
+                  )}
+                  <span className="truncate">
+                    {m.name} <span className="text-slate-400 font-normal">({m.unit})</span>
+                  </span>
+                </span>
+                <span className="shrink-0 text-[11px] font-medium text-slate-500">
+                  Tồn: {m.stock_quantity}
+                </span>
+              </button>
+            );
+          })
+        )}
+      </div>
+    </div>
+  );
   return (
     <div className="space-y-6">
-      <div className="rounded-xl border border-slate-200 bg-white p-5 shadow-sm space-y-4">
-        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 pb-3">
-          <div className="flex items-center gap-2">
-            <Users className="h-5 w-5 text-blue-600" />
-            <h2 className="text-base font-semibold text-slate-900">Tổ đội thi công</h2>
+      <div className="rounded-2xl border border-slate-200/90 bg-white p-5 shadow-xs space-y-4">
+        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 pb-3.5">
+          <div className="flex items-center gap-2.5">
+            <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-blue-50 text-blue-600">
+              <Users className="h-5 w-5" />
+            </div>
+            <div>
+              <h2 className="text-base font-bold text-slate-900">Danh sách tổ đội thi công</h2>
+              <p className="text-xs text-slate-500">Chọn tổ đội để nhập số lượng vật tư cấp hôm nay</p>
+            </div>
           </div>
           <button
             type="button"
             onClick={() => {
               setShowCreateForm((v) => !v);
               setSelectedMatIds([]);
+              setMaterialSearch("");
               setFeedback(null);
             }}
-            className="inline-flex items-center gap-1.5 rounded-lg bg-slate-900 px-3 py-1.5 text-xs font-semibold text-white hover:bg-slate-800"
+            className="inline-flex items-center gap-1.5 rounded-xl bg-slate-900 px-3.5 py-2 text-xs font-semibold text-white hover:bg-slate-800 transition cursor-pointer"
           >
             <UserPlus className="h-3.5 w-3.5" />
             {showCreateForm ? "Đóng form tạo tổ đội" : "Tạo tổ đội mới"}
           </button>
         </div>
         {showCreateForm && (
-          <form onSubmit={handleCreateTeam} className="rounded-lg border border-blue-200 bg-blue-50/40 p-4 space-y-4">
+          <form
+            onSubmit={handleCreateTeam}
+            className="rounded-xl border border-blue-200/80 bg-gradient-to-b from-blue-50/60 to-white p-4 space-y-4"
+          >
             <div className="grid grid-cols-1 gap-3 md:grid-cols-3">
               <div>
-                <label className="block text-xs font-medium text-slate-700 mb-1">Tên tổ đội thi công</label>
+                <label className="block text-xs font-semibold text-slate-700 mb-1">Tên tổ đội thi công</label>
                 <input
                   type="text"
                   required
                   value={newTeamName}
                   onChange={(e) => setNewTeamName(e.target.value)}
                   placeholder="VD: Tổ đội Ninh"
-                  className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm"
+                  className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 focus:border-blue-500 focus:outline-none"
                 />
               </div>
               <div>
-                <label className="block text-xs font-medium text-slate-700 mb-1">Gói thi công</label>
+                <label className="block text-xs font-semibold text-slate-700 mb-1">Gói thi công</label>
                 <input
                   type="text"
                   value={newPackageName}
                   onChange={(e) => setNewPackageName(e.target.value)}
                   placeholder="VD: Gói Shophouse"
-                  className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm"
+                  className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 focus:border-blue-500 focus:outline-none"
                 />
               </div>
               <div>
-                <label className="block text-xs font-medium text-slate-700 mb-1">Vị trí thi công mặc định</label>
+                <label className="block text-xs font-semibold text-slate-700 mb-1">Vị trí thi công mặc định</label>
                 <input
                   type="text"
                   value={newLocation}
                   onChange={(e) => setNewLocation(e.target.value)}
                   placeholder="VD: Shophouse LK7 - LK12"
-                  className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm"
+                  className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 focus:border-blue-500 focus:outline-none"
                 />
               </div>
             </div>
-            <div>
-              <div className="text-xs font-semibold text-slate-700 mb-2">
-                Chọn các loại vật tư tổ đội này sử dụng:
-              </div>
-              <div className="grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-3 max-h-52 overflow-y-auto rounded-lg border border-slate-200 bg-white p-3">
-                {materials.map((m) => {
-                  const checked = selectedMatIds.includes(m.id);
-                  return (
-                    <button
-                      key={m.id}
-                      type="button"
-                      onClick={() => toggleMaterialChoice(m.id)}
-                      className={`flex items-center gap-2 rounded-md border px-2.5 py-2 text-left text-xs ${
-                        checked
-                          ? "border-blue-500 bg-blue-50 text-blue-900 font-medium"
-                          : "border-slate-200 text-slate-700 hover:bg-slate-50"
-                      }`}
-                    >
-                      {checked ? (
-                        <CheckSquare className="h-4 w-4 shrink-0 text-blue-600" />
-                      ) : (
-                        <Square className="h-4 w-4 shrink-0 text-slate-400" />
-                      )}
-                      <span className="truncate">
-                        {m.name} ({m.unit})
-                      </span>
-                    </button>
-                  );
-                })}
-              </div>
-            </div>
-            <div className="flex justify-end">
+            {renderMaterialPicker()}
+            <div className="flex justify-end pt-1">
               <button
                 type="submit"
                 disabled={loading}
-                className="inline-flex items-center gap-1.5 rounded-lg bg-blue-600 px-4 py-2 text-xs font-semibold text-white hover:bg-blue-700"
+                className="inline-flex items-center gap-1.5 rounded-xl bg-blue-600 px-4 py-2 text-xs font-semibold text-white hover:bg-blue-700 transition cursor-pointer disabled:opacity-60"
               >
                 <Save className="h-3.5 w-3.5" />
-                Lưu tổ đội & danh sách vật tư
+                Lưu tổ đội & vật tư
               </button>
             </div>
           </form>
         )}
-        <div className="flex flex-wrap gap-2">
+        <div className="flex flex-wrap gap-2.5">
           {teams.length === 0 ? (
-            <div className="text-sm text-slate-500">Chưa có tổ đội nào. Bấm "Tạo tổ đội mới" để bắt đầu.</div>
+            <div className="w-full rounded-xl border border-dashed border-slate-200 py-6 text-center text-sm text-slate-400">
+              Chưa có tổ đội nào. Bấm "Tạo tổ đội mới" để thêm tổ đội thi công.
+            </div>
           ) : (
             teams.map((t) => {
               const active = t.id === selectedTeamId;
@@ -321,15 +394,17 @@ export default function MaterialIssuancePanel({
                   key={t.id}
                   type="button"
                   onClick={() => selectTeam(t)}
-                  className={`rounded-lg border px-3.5 py-2 text-left transition ${
+                  className={`group rounded-xl border px-4 py-2.5 text-left transition cursor-pointer ${
                     active
                       ? "border-blue-600 bg-blue-600 text-white shadow-sm"
-                      : "border-slate-200 bg-slate-50 text-slate-800 hover:bg-slate-100"
+                      : "border-slate-200 bg-slate-50/70 text-slate-800 hover:border-slate-300 hover:bg-white"
                   }`}
                 >
-                  <div className="text-sm font-semibold">{t.full_name}</div>
-                  <div className={`text-[11px] ${active ? "text-blue-100" : "text-slate-500"}`}>
-                    {t.department_or_team || "Chưa ghi gói"} • {t.assigned_materials.length} vật tư
+                  <div className="text-sm font-bold leading-snug">{t.full_name}</div>
+                  <div className={`mt-0.5 flex items-center gap-2 text-[11px] ${active ? "text-blue-100" : "text-slate-500"}`}>
+                    <span>{t.department_or_team || "Chưa ghi gói"}</span>
+                    <span>•</span>
+                    <span className="font-medium">{t.assigned_materials.length} vật tư</span>
                   </div>
                 </button>
               );
@@ -340,64 +415,67 @@ export default function MaterialIssuancePanel({
       {activeTeam && (
         <form
           onSubmit={handleSaveDailyIssue}
-          className="rounded-xl border border-slate-200 bg-white p-5 shadow-sm space-y-4"
+          className="rounded-2xl border border-slate-200/90 bg-white p-5 shadow-xs space-y-5"
         >
-          <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 pb-3">
-            <div>
-              <h3 className="text-base font-semibold text-slate-900">
-                Cấp vật tư ngày cho: <span className="text-blue-600">{activeTeam.full_name}</span>
-              </h3>
-              <p className="text-xs text-slate-500">
-                Nhập số lượng lấy trong ngày vào ô tương ứng bên dưới, hệ thống tự trừ tồn kho tổng và lưu theo ngày.
-              </p>
+          <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 pb-3.5">
+            <div className="flex items-center gap-2.5">
+              <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-emerald-50 text-emerald-600">
+                <Package className="h-5 w-5" />
+              </div>
+              <div>
+                <h3 className="text-base font-bold text-slate-900">
+                  Cấp vật tư cho <span className="text-blue-600">{activeTeam.full_name}</span>
+                </h3>
+                <p className="text-xs text-slate-500">
+                  Điền số lượng cấp trong ngày vào từng loại vật tư, hệ thống tự trừ tồn kho tổng và lưu theo ngày
+                </p>
+              </div>
             </div>
-            <button
-              type="button"
-              onClick={() => setEditingMaterials((v) => !v)}
-              className="rounded-lg border border-slate-300 px-3 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50"
-            >
-              {editingMaterials ? "Xong chọn vật tư" : "+ Thêm / bớt loại vật tư cho tổ này"}
-            </button>
+            <div className="flex items-center gap-2">
+              {activeItemsCount > 0 && (
+                <button
+                  type="button"
+                  onClick={() => setDailyQuantities({})}
+                  className="inline-flex items-center gap-1 rounded-xl border border-slate-200 bg-white px-3 py-1.5 text-xs font-medium text-slate-600 hover:bg-slate-50 cursor-pointer"
+                >
+                  <RotateCcw className="h-3.5 w-3.5" />
+                  Xóa số đã nhập
+                </button>
+              )}
+              <button
+                type="button"
+                onClick={() => {
+                  setEditingMaterials((v) => !v);
+                  setMaterialSearch("");
+                }}
+                className="inline-flex items-center gap-1.5 rounded-xl border border-slate-300 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-50 cursor-pointer"
+              >
+                {editingMaterials ? "Xong chọn vật tư" : "Chỉnh danh sách vật tư"}
+              </button>
+            </div>
           </div>
           {editingMaterials && (
-            <div className="rounded-lg border border-amber-200 bg-amber-50/50 p-3.5 space-y-3">
-              <div className="text-xs font-semibold text-slate-800">
-                Tích chọn các loại vật tư {activeTeam.full_name} được phép lấy:
+            <div className="rounded-xl border border-amber-200 bg-amber-50/40 p-4 space-y-3">
+              <div className="text-xs font-bold text-slate-800">
+                Chọn danh sách vật tư áp dụng cho {activeTeam.full_name}:
               </div>
-              <div className="grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-3 max-h-48 overflow-y-auto bg-white p-2.5 rounded border border-slate-200">
-                {materials.map((m) => {
-                  const checked = selectedMatIds.includes(m.id);
-                  return (
-                    <button
-                      key={m.id}
-                      type="button"
-                      onClick={() => toggleMaterialChoice(m.id)}
-                      className={`flex items-center gap-2 rounded border px-2.5 py-1.5 text-left text-xs ${
-                        checked ? "border-blue-500 bg-blue-50 text-blue-900 font-medium" : "border-slate-200 text-slate-700"
-                      }`}
-                    >
-                      {checked ? <CheckSquare className="h-4 w-4 text-blue-600" /> : <Square className="h-4 w-4 text-slate-400" />}
-                      <span className="truncate">{m.name} ({m.unit})</span>
-                    </button>
-                  );
-                })}
-              </div>
+              {renderMaterialPicker()}
               <div className="flex justify-end">
                 <button
                   type="button"
                   onClick={handleSaveAssignedMaterials}
                   disabled={loading}
-                  className="rounded-lg bg-slate-900 px-3.5 py-1.5 text-xs font-semibold text-white hover:bg-slate-800"
+                  className="rounded-xl bg-slate-900 px-4 py-2 text-xs font-semibold text-white hover:bg-slate-800 cursor-pointer"
                 >
                   Cập nhật danh sách vật tư
                 </button>
               </div>
             </div>
           )}
-          <div className="grid grid-cols-1 gap-3 md:grid-cols-3">
+          <div className="grid grid-cols-1 gap-3.5 rounded-xl bg-slate-50/80 border border-slate-200/70 p-3.5 md:grid-cols-3">
             <div>
-              <label className="flex items-center gap-1 text-xs font-medium text-slate-700 mb-1">
-                <Calendar className="h-3.5 w-3.5 text-slate-400" />
+              <label className="flex items-center gap-1.5 text-xs font-semibold text-slate-700 mb-1.5">
+                <Calendar className="h-3.5 w-3.5 text-blue-600" />
                 Ngày cấp
               </label>
               <input
@@ -405,12 +483,12 @@ export default function MaterialIssuancePanel({
                 required
                 value={issuedDate}
                 onChange={(e) => setIssuedDate(e.target.value)}
-                className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
+                className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 focus:border-blue-500 focus:outline-none"
               />
             </div>
             <div>
-              <label className="flex items-center gap-1 text-xs font-medium text-slate-700 mb-1">
-                <Layers className="h-3.5 w-3.5 text-slate-400" />
+              <label className="flex items-center gap-1.5 text-xs font-semibold text-slate-700 mb-1.5">
+                <Layers className="h-3.5 w-3.5 text-blue-600" />
                 Gói thi công
               </label>
               <input
@@ -418,12 +496,12 @@ export default function MaterialIssuancePanel({
                 value={purpose}
                 onChange={(e) => setPurpose(e.target.value)}
                 placeholder="VD: Gói Shophouse"
-                className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
+                className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 focus:border-blue-500 focus:outline-none"
               />
             </div>
             <div>
-              <label className="flex items-center gap-1 text-xs font-medium text-slate-700 mb-1">
-                <MapPin className="h-3.5 w-3.5 text-slate-400" />
+              <label className="flex items-center gap-1.5 text-xs font-semibold text-slate-700 mb-1.5">
+                <MapPin className="h-3.5 w-3.5 text-blue-600" />
                 Vị trí thi công hôm nay
               </label>
               <input
@@ -432,55 +510,81 @@ export default function MaterialIssuancePanel({
                 value={workLocation}
                 onChange={(e) => setWorkLocation(e.target.value)}
                 placeholder="VD: Shophouse LK8, tầng 1"
-                className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
+                className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 focus:border-blue-500 focus:outline-none"
               />
             </div>
           </div>
-          <div className="overflow-x-auto rounded-lg border border-slate-200">
+          <div className="overflow-x-auto rounded-xl border border-slate-200">
             <table className="w-full text-left text-sm">
-              <thead className="bg-slate-50 border-b border-slate-200 text-xs font-semibold uppercase text-slate-500">
+              <thead className="bg-slate-50 border-b border-slate-200 text-[11px] font-bold uppercase tracking-wider text-slate-500">
                 <tr>
-                  <th className="py-2.5 px-3">Loại vật tư tổ đội dùng</th>
-                  <th className="py-2.5 px-3">Đơn vị</th>
-                  <th className="py-2.5 px-3">Tồn kho tổng</th>
-                  <th className="py-2.5 px-3 w-44">Số lượng cấp hôm nay</th>
+                  <th className="py-3 px-4">Vật tư</th>
+                  <th className="py-3 px-4">Đơn vị</th>
+                  <th className="py-3 px-4">Tồn kho tổng</th>
+                  <th className="py-3 px-4 w-48">Số lượng cấp hôm nay</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100">
                 {activeTeam.assigned_materials.length === 0 ? (
                   <tr>
-                    <td colSpan={4} className="py-5 px-3 text-center text-slate-500 text-xs">
-                      Tổ đội này chưa chọn loại vật tư nào. Bấm "+ Thêm / bớt loại vật tư cho tổ này" ở góc trên để chọn.
+                    <td colSpan={4} className="py-7 px-4 text-center text-xs text-slate-400">
+                      Tổ đội này chưa có loại vật tư nào. Bấm "Chỉnh danh sách vật tư" để thêm.
                     </td>
                   </tr>
                 ) : (
                   activeTeam.assigned_materials.map((item) => {
                     const liveMat = materials.find((m) => Number(m.id) === Number(item.material_id));
-                    const stock = liveMat ? liveMat.stock_quantity : item.stock_quantity;
+                    const stock = Number(liveMat ? liveMat.stock_quantity : item.stock_quantity);
+                    const rawVal = dailyQuantities[item.material_id] || "";
+                    const numVal = Number(rawVal);
+                    const overStock = numVal > stock;
                     return (
-                      <tr key={item.material_id}>
-                        <td className="py-2.5 px-3 font-medium text-slate-900">
-                          [{item.material_code}] {item.material_name}
+                      <tr
+                        key={item.material_id}
+                        className={`transition ${numVal > 0 ? "bg-blue-50/30" : "hover:bg-slate-50/60"}`}
+                      >
+                        <td className="py-3 px-4">
+                          <div className="font-semibold text-slate-900">{item.material_name}</div>
+                          <div className="text-[11px] font-mono text-slate-400">{item.material_code}</div>
                         </td>
-                        <td className="py-2.5 px-3 text-slate-600">{item.unit}</td>
-                        <td className="py-2.5 px-3 font-semibold text-slate-800">
-                          {stock} {item.unit}
+                        <td className="py-3 px-4 text-slate-600">{item.unit}</td>
+                        <td className="py-3 px-4">
+                          <span
+                            className={`inline-flex items-center rounded-md px-2 py-0.5 text-xs font-semibold ${
+                              stock <= 0
+                                ? "bg-red-50 text-red-700"
+                                : "bg-slate-100 text-slate-800"
+                            }`}
+                          >
+                            {stock} {item.unit}
+                          </span>
                         </td>
-                        <td className="py-2 px-3">
+                        <td className="py-2.5 px-4">
                           <input
                             type="number"
                             step="any"
                             min="0"
                             placeholder="0"
-                            value={dailyQuantities[item.material_id] || ""}
+                            value={rawVal}
                             onChange={(e) =>
                               setDailyQuantities((prev) => ({
                                 ...prev,
                                 [item.material_id]: e.target.value,
                               }))
                             }
-                            className="w-full rounded-lg border border-slate-300 px-3 py-1.5 text-sm font-semibold text-blue-700 focus:border-blue-500 focus:outline-none"
+                            className={`w-full rounded-lg border px-3 py-1.5 text-sm font-bold focus:outline-none ${
+                              overStock
+                                ? "border-red-400 bg-red-50 text-red-700 focus:border-red-500"
+                                : numVal > 0
+                                ? "border-blue-400 bg-white text-blue-700 focus:border-blue-500"
+                                : "border-slate-300 bg-white text-slate-900 focus:border-blue-500"
+                            }`}
                           />
+                          {overStock && (
+                            <div className="mt-1 text-[11px] font-medium text-red-600">
+                              Vượt tồn kho ({stock})
+                            </div>
+                          )}
                         </td>
                       </tr>
                     );
@@ -491,73 +595,91 @@ export default function MaterialIssuancePanel({
           </div>
           {feedback && (
             <div
-              className={`rounded-lg px-3.5 py-2.5 text-sm font-medium ${
+              className={`flex items-center gap-2 rounded-xl px-4 py-3 text-sm font-medium ${
                 feedback.type === "ok"
-                  ? "bg-emerald-50 text-emerald-700 border border-emerald-200"
-                  : "bg-red-50 text-red-700 border border-red-200"
+                  ? "bg-emerald-50 text-emerald-800 border border-emerald-200"
+                  : "bg-red-50 text-red-800 border border-red-200"
               }`}
             >
-              {feedback.text}
+              {feedback.type === "ok" ? (
+                <CheckCircle2 className="h-4 w-4 shrink-0 text-emerald-600" />
+              ) : (
+                <AlertTriangle className="h-4 w-4 shrink-0 text-red-600" />
+              )}
+              <span>{feedback.text}</span>
             </div>
           )}
-          <div className="flex justify-end">
+          <div className="flex flex-wrap items-center justify-between gap-3 pt-1">
+            <span className="text-xs text-slate-500">
+              Đang nhập số lượng cho <strong className="text-slate-800">{activeItemsCount}</strong> loại vật tư
+            </span>
             <button
               type="submit"
               disabled={loading || activeTeam.assigned_materials.length === 0}
-              className="inline-flex items-center gap-2 rounded-lg bg-blue-600 px-4 py-2.5 text-sm font-semibold text-white hover:bg-blue-700 disabled:opacity-50"
+              className="inline-flex items-center gap-2 rounded-xl bg-blue-600 px-5 py-2.5 text-sm font-semibold text-white shadow-xs hover:bg-blue-700 transition cursor-pointer disabled:opacity-50"
             >
               <Save className="h-4 w-4" />
-              {loading ? "Đang lưu..." : "Lưu số lượng cấp hôm nay & trừ kho"}
+              {loading ? "Đang lưu & trừ kho..." : "Lưu số lượng cấp hôm nay"}
             </button>
           </div>
         </form>
       )}
-      <div className="rounded-xl border border-slate-200 bg-white p-5 shadow-sm space-y-3">
-        <div className="flex items-center gap-2 border-b border-slate-100 pb-3">
-          <History className="h-5 w-5 text-slate-700" />
-          <h3 className="text-base font-semibold text-slate-900">
-            Lịch sử cấp vật tư theo ngày {activeTeam ? `(${activeTeam.full_name})` : ""}
-          </h3>
+      <div className="rounded-2xl border border-slate-200/90 bg-white p-5 shadow-xs space-y-4">
+        <div className="flex items-center gap-2.5 border-b border-slate-100 pb-3.5">
+          <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-slate-100 text-slate-700">
+            <History className="h-5 w-5" />
+          </div>
+          <div>
+            <h3 className="text-base font-bold text-slate-900">
+              Lịch sử cấp vật tư theo ngày {activeTeam ? `• ${activeTeam.full_name}` : ""}
+            </h3>
+            <p className="text-xs text-slate-500">Chi tiết số lượng đã lấy theo từng ngày và vị trí thi công</p>
+          </div>
         </div>
-        <div className="overflow-x-auto">
+        <div className="overflow-x-auto rounded-xl border border-slate-200">
           <table className="w-full text-left text-sm">
-            <thead>
-              <tr className="border-b border-slate-200 text-xs font-semibold uppercase text-slate-500">
-                <th className="py-2.5 pr-4">Ngày cấp</th>
-                <th className="py-2.5 pr-4">Tổ đội</th>
-                <th className="py-2.5 pr-4">Gói & Vị trí thi công</th>
-                <th className="py-2.5">Số lượng vật tư đã lấy hôm đó</th>
+            <thead className="bg-slate-50 border-b border-slate-200 text-[11px] font-bold uppercase tracking-wider text-slate-500">
+              <tr>
+                <th className="py-3 px-4">Ngày cấp</th>
+                <th className="py-3 px-4">Tổ đội</th>
+                <th className="py-3 px-4">Gói & Vị trí thi công</th>
+                <th className="py-3 px-4">Vật tư & Số lượng đã lấy</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-100">
               {history.length === 0 ? (
                 <tr>
-                  <td colSpan={4} className="py-6 text-center text-slate-400">
+                  <td colSpan={4} className="py-8 px-4 text-center text-xs text-slate-400">
                     Chưa có lịch sử cấp vật tư cho tổ đội này.
                   </td>
                 </tr>
               ) : (
                 history.map((rec) => (
-                  <tr key={rec.id} className="align-top">
-                    <td className="py-3 pr-4 whitespace-nowrap font-semibold text-slate-800">
-                      {new Date(rec.issued_at).toLocaleDateString("vi-VN")}
+                  <tr key={rec.id} className="align-top hover:bg-slate-50/50">
+                    <td className="py-3.5 px-4 whitespace-nowrap">
+                      <span className="inline-flex rounded-md bg-slate-100 px-2.5 py-1 text-xs font-bold text-slate-800">
+                        {new Date(rec.issued_at).toLocaleDateString("vi-VN")}
+                      </span>
                     </td>
-                    <td className="py-3 pr-4 font-medium text-slate-900">{rec.recipient_name}</td>
-                    <td className="py-3 pr-4 text-slate-700">
-                      <div className="font-medium">{rec.purpose || "—"}</div>
-                      <div className="text-xs text-slate-500">{rec.work_location || "—"}</div>
+                    <td className="py-3.5 px-4 font-semibold text-slate-900">{rec.recipient_name}</td>
+                    <td className="py-3.5 px-4 text-slate-700">
+                      <div className="font-semibold text-slate-800">{rec.purpose || "—"}</div>
+                      <div className="text-xs text-slate-500 mt-0.5">{rec.work_location || "—"}</div>
                     </td>
-                    <td className="py-3">
-                      <ul className="space-y-1">
+                    <td className="py-3.5 px-4">
+                      <div className="flex flex-wrap gap-1.5">
                         {rec.items.map((item) => (
-                          <li key={item.id} className="text-xs text-slate-800">
-                            <span className="font-semibold">{item.material_name}</span>:{" "}
-                            <span className="font-semibold text-blue-700">
+                          <span
+                            key={item.id}
+                            className="inline-flex items-center gap-1 rounded-lg border border-blue-100 bg-blue-50/70 px-2.5 py-1 text-xs text-slate-800"
+                          >
+                            <span className="font-medium">{item.material_name}:</span>
+                            <span className="font-bold text-blue-700">
                               {item.quantity} {item.unit}
                             </span>
-                          </li>
+                          </span>
                         ))}
-                      </ul>
+                      </div>
                     </td>
                   </tr>
                 ))
