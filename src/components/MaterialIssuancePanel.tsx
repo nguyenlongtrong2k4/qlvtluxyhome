@@ -1,5 +1,5 @@
 "use client";
-import React, { useEffect, useMemo, useState } from "react";
+import React, { useEffect, useMemo, useRef, useState } from "react";
 import {
   Users,
   UserPlus,
@@ -15,6 +15,7 @@ import {
   Package,
   AlertTriangle,
   CheckCircle2,
+  X,
 } from "lucide-react";
 interface MaterialOption {
   id: number;
@@ -83,6 +84,38 @@ export default function MaterialIssuancePanel({
   const [history, setHistory] = useState<IssuanceHistoryRecord[]>([]);
   const [loading, setLoading] = useState<boolean>(false);
   const [feedback, setFeedback] = useState<{ type: "ok" | "err"; text: string } | null>(null);
+  const createBoxRef = useRef<HTMLFormElement | null>(null);
+  const editBoxRef = useRef<HTMLDivElement | null>(null);
+  function closePopups() {
+    setShowCreateForm(false);
+    setEditingMaterials(false);
+    setMaterialSearch("");
+  }
+  useEffect(() => {
+    if (!showCreateForm && !editingMaterials) return;
+    function handleOutsideClick(e: MouseEvent) {
+      const target = e.target as Node;
+      if (showCreateForm && createBoxRef.current && !createBoxRef.current.contains(target)) {
+        setShowCreateForm(false);
+        setMaterialSearch("");
+      }
+      if (editingMaterials && editBoxRef.current && !editBoxRef.current.contains(target)) {
+        setEditingMaterials(false);
+        setMaterialSearch("");
+      }
+    }
+    function handleEsc(e: KeyboardEvent) {
+      if (e.key === "Escape") {
+        closePopups();
+      }
+    }
+    document.addEventListener("mousedown", handleOutsideClick);
+    document.addEventListener("keydown", handleEsc);
+    return () => {
+      document.removeEventListener("mousedown", handleOutsideClick);
+      document.removeEventListener("keydown", handleEsc);
+    };
+  }, [showCreateForm, editingMaterials]);
   async function loadTeams(keepSelectedId?: number) {
     try {
       const res = await fetch("/api/teams", { cache: "no-store" });
@@ -118,7 +151,7 @@ export default function MaterialIssuancePanel({
     setWorkLocation(team.note || "");
     setSelectedMatIds(team.assigned_materials.map((m) => Number(m.material_id)));
     setDailyQuantities({});
-    setEditingMaterials(false);
+    closePopups();
     setFeedback(null);
     loadHistory(team.id);
   }
@@ -165,8 +198,7 @@ export default function MaterialIssuancePanel({
       }
       setNewTeamName("");
       setNewLocation("");
-      setMaterialSearch("");
-      setShowCreateForm(false);
+      closePopups();
       setFeedback({ type: "ok", text: data.message });
       await loadTeams(Number(data.id));
     } catch {
@@ -193,8 +225,7 @@ export default function MaterialIssuancePanel({
         setFeedback({ type: "err", text: data.error || "Không cập nhật được vật tư tổ đội." });
         return;
       }
-      setEditingMaterials(false);
-      setMaterialSearch("");
+      closePopups();
       setFeedback({ type: "ok", text: data.message });
       await loadTeams(selectedTeamId);
     } catch {
@@ -248,26 +279,26 @@ export default function MaterialIssuancePanel({
   }
   const activeTeam = teams.find((t) => t.id === selectedTeamId);
   const renderMaterialPicker = () => (
-    <div className="space-y-2.5">
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <div className="relative flex-1 min-w-[200px]">
+    <div className="space-y-2">
+      <div className="flex items-center justify-between gap-2">
+        <div className="relative flex-1">
           <Search className="h-3.5 w-3.5 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
           <input
             type="text"
             value={materialSearch}
             onChange={(e) => setMaterialSearch(e.target.value)}
-            placeholder="Tìm nhanh theo tên hoặc mã vật tư..."
+            placeholder="Tìm vật tư..."
             className="w-full rounded-lg border border-slate-300 bg-white pl-8 pr-3 py-1.5 text-xs text-slate-800 focus:border-blue-500 focus:outline-none"
           />
         </div>
-        <span className="text-xs font-medium text-blue-700 bg-blue-50 border border-blue-200 rounded-full px-2.5 py-1">
-          Đã chọn: {selectedMatIds.length} loại
+        <span className="text-xs font-semibold text-blue-700 bg-blue-50 border border-blue-200 rounded-full px-2.5 py-1">
+          {selectedMatIds.length} đã chọn
         </span>
       </div>
-      <div className="grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-3 max-h-52 overflow-y-auto rounded-lg border border-slate-200 bg-white p-2.5">
+      <div className="grid grid-cols-1 gap-1.5 sm:grid-cols-2 lg:grid-cols-3 max-h-44 overflow-y-auto rounded-lg border border-slate-200 bg-white p-2">
         {filteredMaterials.length === 0 ? (
-          <div className="col-span-full py-4 text-center text-xs text-slate-400">
-            Không tìm thấy vật tư phù hợp.
+          <div className="col-span-full py-3 text-center text-xs text-slate-400">
+            Không có vật tư khớp.
           </div>
         ) : (
           filteredMaterials.map((m) => {
@@ -277,25 +308,21 @@ export default function MaterialIssuancePanel({
                 key={m.id}
                 type="button"
                 onClick={() => toggleMaterialChoice(m.id)}
-                className={`flex items-center justify-between gap-2 rounded-lg border px-3 py-2 text-left text-xs transition ${
+                className={`flex items-center justify-between gap-2 rounded-md border px-2.5 py-1.5 text-left text-xs transition cursor-pointer ${
                   checked
-                    ? "border-blue-500 bg-blue-50/90 text-blue-950 font-semibold shadow-2xs"
+                    ? "border-blue-500 bg-blue-50 text-blue-950 font-semibold"
                     : "border-slate-200 bg-white text-slate-700 hover:bg-slate-50"
                 }`}
               >
-                <span className="flex items-center gap-2 min-w-0">
+                <span className="flex items-center gap-1.5 min-w-0">
                   {checked ? (
-                    <CheckSquare className="h-4 w-4 shrink-0 text-blue-600" />
+                    <CheckSquare className="h-3.5 w-3.5 shrink-0 text-blue-600" />
                   ) : (
-                    <Square className="h-4 w-4 shrink-0 text-slate-400" />
+                    <Square className="h-3.5 w-3.5 shrink-0 text-slate-400" />
                   )}
-                  <span className="truncate">
-                    {m.name} <span className="text-slate-400 font-normal">({m.unit})</span>
-                  </span>
+                  <span className="truncate">{m.name}</span>
                 </span>
-                <span className="shrink-0 text-[11px] font-medium text-slate-500">
-                  Tồn: {m.stock_quantity}
-                </span>
+                <span className="shrink-0 text-[11px] text-slate-400">{m.unit}</span>
               </button>
             );
           })
@@ -304,87 +331,94 @@ export default function MaterialIssuancePanel({
     </div>
   );
   return (
-    <div className="space-y-6">
-      <div className="rounded-2xl border border-slate-200/90 bg-white p-5 shadow-xs space-y-4">
-        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 pb-3.5">
-          <div className="flex items-center gap-2.5">
-            <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-blue-50 text-blue-600">
-              <Users className="h-5 w-5" />
-            </div>
-            <div>
-              <h2 className="text-base font-bold text-slate-900">Danh sách tổ đội thi công</h2>
-              <p className="text-xs text-slate-500">Chọn tổ đội để nhập số lượng vật tư cấp hôm nay</p>
-            </div>
+    <div className="space-y-5">
+      <div className="rounded-2xl border border-slate-200/90 bg-white p-4 sm:p-5 shadow-xs space-y-3.5">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div className="flex items-center gap-2">
+            <Users className="h-4 w-4 text-blue-600" />
+            <h2 className="text-sm font-bold uppercase tracking-wide text-slate-800">Tổ đội thi công</h2>
           </div>
           <button
             type="button"
             onClick={() => {
-              setShowCreateForm((v) => !v);
-              setSelectedMatIds([]);
-              setMaterialSearch("");
-              setFeedback(null);
+              const next = !showCreateForm;
+              closePopups();
+              if (next) {
+                setSelectedMatIds([]);
+                setShowCreateForm(true);
+              }
             }}
-            className="inline-flex items-center gap-1.5 rounded-xl bg-slate-900 px-3.5 py-2 text-xs font-semibold text-white hover:bg-slate-800 transition cursor-pointer"
+            className="inline-flex items-center gap-1.5 rounded-lg bg-slate-900 px-3 py-1.5 text-xs font-semibold text-white hover:bg-slate-800 transition cursor-pointer"
           >
             <UserPlus className="h-3.5 w-3.5" />
-            {showCreateForm ? "Đóng form tạo tổ đội" : "Tạo tổ đội mới"}
+            Tạo tổ đội mới
           </button>
         </div>
         {showCreateForm && (
           <form
+            ref={createBoxRef}
             onSubmit={handleCreateTeam}
-            className="rounded-xl border border-blue-200/80 bg-gradient-to-b from-blue-50/60 to-white p-4 space-y-4"
+            className="rounded-xl border border-blue-200 bg-blue-50/40 p-3.5 space-y-3"
           >
-            <div className="grid grid-cols-1 gap-3 md:grid-cols-3">
-              <div>
-                <label className="block text-xs font-semibold text-slate-700 mb-1">Tên tổ đội thi công</label>
-                <input
-                  type="text"
-                  required
-                  value={newTeamName}
-                  onChange={(e) => setNewTeamName(e.target.value)}
-                  placeholder="VD: Tổ đội Ninh"
-                  className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 focus:border-blue-500 focus:outline-none"
-                />
-              </div>
-              <div>
-                <label className="block text-xs font-semibold text-slate-700 mb-1">Gói thi công</label>
-                <input
-                  type="text"
-                  value={newPackageName}
-                  onChange={(e) => setNewPackageName(e.target.value)}
-                  placeholder="VD: Gói Shophouse"
-                  className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 focus:border-blue-500 focus:outline-none"
-                />
-              </div>
-              <div>
-                <label className="block text-xs font-semibold text-slate-700 mb-1">Vị trí thi công mặc định</label>
-                <input
-                  type="text"
-                  value={newLocation}
-                  onChange={(e) => setNewLocation(e.target.value)}
-                  placeholder="VD: Shophouse LK7 - LK12"
-                  className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 focus:border-blue-500 focus:outline-none"
-                />
-              </div>
+            <div className="flex items-center justify-between">
+              <span className="text-xs font-bold text-slate-800">Tạo tổ đội thi công mới</span>
+              <button
+                type="button"
+                onClick={closePopups}
+                className="rounded-md p-1 text-slate-400 hover:bg-slate-200/60 hover:text-slate-700 cursor-pointer"
+                title="Đóng"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+            <div className="grid grid-cols-1 gap-2.5 md:grid-cols-3">
+              <input
+                type="text"
+                required
+                value={newTeamName}
+                onChange={(e) => setNewTeamName(e.target.value)}
+                placeholder="Tên tổ đội (VD: Tổ đội Ninh)"
+                className="w-full rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-sm text-slate-900 focus:border-blue-500 focus:outline-none"
+              />
+              <input
+                type="text"
+                value={newPackageName}
+                onChange={(e) => setNewPackageName(e.target.value)}
+                placeholder="Gói thi công (VD: Gói Shophouse)"
+                className="w-full rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-sm text-slate-900 focus:border-blue-500 focus:outline-none"
+              />
+              <input
+                type="text"
+                value={newLocation}
+                onChange={(e) => setNewLocation(e.target.value)}
+                placeholder="Vị trí mặc định (VD: LK7 - LK12)"
+                className="w-full rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-sm text-slate-900 focus:border-blue-500 focus:outline-none"
+              />
             </div>
             {renderMaterialPicker()}
-            <div className="flex justify-end pt-1">
+            <div className="flex justify-end gap-2">
+              <button
+                type="button"
+                onClick={closePopups}
+                className="rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs font-medium text-slate-600 hover:bg-slate-50 cursor-pointer"
+              >
+                Hủy
+              </button>
               <button
                 type="submit"
                 disabled={loading}
-                className="inline-flex items-center gap-1.5 rounded-xl bg-blue-600 px-4 py-2 text-xs font-semibold text-white hover:bg-blue-700 transition cursor-pointer disabled:opacity-60"
+                className="inline-flex items-center gap-1.5 rounded-lg bg-blue-600 px-3.5 py-1.5 text-xs font-semibold text-white hover:bg-blue-700 cursor-pointer disabled:opacity-60"
               >
                 <Save className="h-3.5 w-3.5" />
-                Lưu tổ đội & vật tư
+                Lưu tổ đội
               </button>
             </div>
           </form>
         )}
-        <div className="flex flex-wrap gap-2.5">
+        <div className="flex flex-wrap gap-2">
           {teams.length === 0 ? (
-            <div className="w-full rounded-xl border border-dashed border-slate-200 py-6 text-center text-sm text-slate-400">
-              Chưa có tổ đội nào. Bấm "Tạo tổ đội mới" để thêm tổ đội thi công.
+            <div className="w-full rounded-xl border border-dashed border-slate-200 py-5 text-center text-xs text-slate-400">
+              Chưa có tổ đội nào. Bấm "Tạo tổ đội mới" để thêm.
             </div>
           ) : (
             teams.map((t) => {
@@ -394,17 +428,15 @@ export default function MaterialIssuancePanel({
                   key={t.id}
                   type="button"
                   onClick={() => selectTeam(t)}
-                  className={`group rounded-xl border px-4 py-2.5 text-left transition cursor-pointer ${
+                  className={`rounded-xl border px-3.5 py-2 text-left transition cursor-pointer ${
                     active
-                      ? "border-blue-600 bg-blue-600 text-white shadow-sm"
-                      : "border-slate-200 bg-slate-50/70 text-slate-800 hover:border-slate-300 hover:bg-white"
+                      ? "border-blue-600 bg-blue-600 text-white shadow-xs"
+                      : "border-slate-200 bg-slate-50/80 text-slate-800 hover:bg-white"
                   }`}
                 >
-                  <div className="text-sm font-bold leading-snug">{t.full_name}</div>
-                  <div className={`mt-0.5 flex items-center gap-2 text-[11px] ${active ? "text-blue-100" : "text-slate-500"}`}>
-                    <span>{t.department_or_team || "Chưa ghi gói"}</span>
-                    <span>•</span>
-                    <span className="font-medium">{t.assigned_materials.length} vật tư</span>
+                  <div className="text-sm font-bold leading-tight">{t.full_name}</div>
+                  <div className={`mt-0.5 text-[11px] ${active ? "text-blue-100" : "text-slate-500"}`}>
+                    {t.department_or_team || "Gói chung"} • {t.assigned_materials.length} vật tư
                   </div>
                 </button>
               );
@@ -415,67 +447,84 @@ export default function MaterialIssuancePanel({
       {activeTeam && (
         <form
           onSubmit={handleSaveDailyIssue}
-          className="rounded-2xl border border-slate-200/90 bg-white p-5 shadow-xs space-y-5"
+          className="rounded-2xl border border-slate-200/90 bg-white p-4 sm:p-5 shadow-xs space-y-4"
         >
-          <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 pb-3.5">
-            <div className="flex items-center gap-2.5">
-              <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-emerald-50 text-emerald-600">
-                <Package className="h-5 w-5" />
-              </div>
-              <div>
-                <h3 className="text-base font-bold text-slate-900">
-                  Cấp vật tư cho <span className="text-blue-600">{activeTeam.full_name}</span>
-                </h3>
-                <p className="text-xs text-slate-500">
-                  Điền số lượng cấp trong ngày vào từng loại vật tư, hệ thống tự trừ tồn kho tổng và lưu theo ngày
-                </p>
-              </div>
+          <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 pb-3">
+            <div className="flex items-center gap-2">
+              <Package className="h-4 w-4 text-emerald-600" />
+              <h3 className="text-sm font-bold uppercase tracking-wide text-slate-800">
+                Cấp vật tư hôm nay — <span className="text-blue-600">{activeTeam.full_name}</span>
+              </h3>
             </div>
             <div className="flex items-center gap-2">
               {activeItemsCount > 0 && (
                 <button
                   type="button"
                   onClick={() => setDailyQuantities({})}
-                  className="inline-flex items-center gap-1 rounded-xl border border-slate-200 bg-white px-3 py-1.5 text-xs font-medium text-slate-600 hover:bg-slate-50 cursor-pointer"
+                  className="inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-medium text-slate-600 hover:bg-slate-50 cursor-pointer"
                 >
                   <RotateCcw className="h-3.5 w-3.5" />
-                  Xóa số đã nhập
+                  Xóa số
                 </button>
               )}
               <button
                 type="button"
                 onClick={() => {
-                  setEditingMaterials((v) => !v);
-                  setMaterialSearch("");
+                  const next = !editingMaterials;
+                  closePopups();
+                  if (next) {
+                    setSelectedMatIds(activeTeam.assigned_materials.map((m) => Number(m.material_id)));
+                    setEditingMaterials(true);
+                  }
                 }}
-                className="inline-flex items-center gap-1.5 rounded-xl border border-slate-300 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-50 cursor-pointer"
+                className="inline-flex items-center gap-1 rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-50 cursor-pointer"
               >
-                {editingMaterials ? "Xong chọn vật tư" : "Chỉnh danh sách vật tư"}
+                Chọn vật tư tổ dùng
               </button>
             </div>
           </div>
           {editingMaterials && (
-            <div className="rounded-xl border border-amber-200 bg-amber-50/40 p-4 space-y-3">
-              <div className="text-xs font-bold text-slate-800">
-                Chọn danh sách vật tư áp dụng cho {activeTeam.full_name}:
+            <div
+              ref={editBoxRef}
+              className="rounded-xl border border-amber-200 bg-amber-50/40 p-3.5 space-y-3"
+            >
+              <div className="flex items-center justify-between">
+                <span className="text-xs font-bold text-slate-800">
+                  Vật tư sử dụng của {activeTeam.full_name}
+                </span>
+                <button
+                  type="button"
+                  onClick={closePopups}
+                  className="rounded-md p-1 text-slate-400 hover:bg-amber-200/50 hover:text-slate-700 cursor-pointer"
+                  title="Đóng"
+                >
+                  <X className="h-4 w-4" />
+                </button>
               </div>
               {renderMaterialPicker()}
-              <div className="flex justify-end">
+              <div className="flex justify-end gap-2">
+                <button
+                  type="button"
+                  onClick={closePopups}
+                  className="rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs font-medium text-slate-600 hover:bg-slate-50 cursor-pointer"
+                >
+                  Đóng
+                </button>
                 <button
                   type="button"
                   onClick={handleSaveAssignedMaterials}
                   disabled={loading}
-                  className="rounded-xl bg-slate-900 px-4 py-2 text-xs font-semibold text-white hover:bg-slate-800 cursor-pointer"
+                  className="rounded-lg bg-slate-900 px-3.5 py-1.5 text-xs font-semibold text-white hover:bg-slate-800 cursor-pointer"
                 >
-                  Cập nhật danh sách vật tư
+                  Cập nhật vật tư
                 </button>
               </div>
             </div>
           )}
-          <div className="grid grid-cols-1 gap-3.5 rounded-xl bg-slate-50/80 border border-slate-200/70 p-3.5 md:grid-cols-3">
+          <div className="grid grid-cols-1 gap-3 md:grid-cols-3">
             <div>
-              <label className="flex items-center gap-1.5 text-xs font-semibold text-slate-700 mb-1.5">
-                <Calendar className="h-3.5 w-3.5 text-blue-600" />
+              <label className="flex items-center gap-1 text-xs font-semibold text-slate-600 mb-1">
+                <Calendar className="h-3.5 w-3.5 text-slate-400" />
                 Ngày cấp
               </label>
               <input
@@ -483,12 +532,12 @@ export default function MaterialIssuancePanel({
                 required
                 value={issuedDate}
                 onChange={(e) => setIssuedDate(e.target.value)}
-                className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 focus:border-blue-500 focus:outline-none"
+                className="w-full rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-sm text-slate-900 focus:border-blue-500 focus:outline-none"
               />
             </div>
             <div>
-              <label className="flex items-center gap-1.5 text-xs font-semibold text-slate-700 mb-1.5">
-                <Layers className="h-3.5 w-3.5 text-blue-600" />
+              <label className="flex items-center gap-1 text-xs font-semibold text-slate-600 mb-1">
+                <Layers className="h-3.5 w-3.5 text-slate-400" />
                 Gói thi công
               </label>
               <input
@@ -496,12 +545,12 @@ export default function MaterialIssuancePanel({
                 value={purpose}
                 onChange={(e) => setPurpose(e.target.value)}
                 placeholder="VD: Gói Shophouse"
-                className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 focus:border-blue-500 focus:outline-none"
+                className="w-full rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-sm text-slate-900 focus:border-blue-500 focus:outline-none"
               />
             </div>
             <div>
-              <label className="flex items-center gap-1.5 text-xs font-semibold text-slate-700 mb-1.5">
-                <MapPin className="h-3.5 w-3.5 text-blue-600" />
+              <label className="flex items-center gap-1 text-xs font-semibold text-slate-600 mb-1">
+                <MapPin className="h-3.5 w-3.5 text-slate-400" />
                 Vị trí thi công hôm nay
               </label>
               <input
@@ -510,7 +559,7 @@ export default function MaterialIssuancePanel({
                 value={workLocation}
                 onChange={(e) => setWorkLocation(e.target.value)}
                 placeholder="VD: Shophouse LK8, tầng 1"
-                className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 focus:border-blue-500 focus:outline-none"
+                className="w-full rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-sm text-slate-900 focus:border-blue-500 focus:outline-none"
               />
             </div>
           </div>
@@ -518,17 +567,17 @@ export default function MaterialIssuancePanel({
             <table className="w-full text-left text-sm">
               <thead className="bg-slate-50 border-b border-slate-200 text-[11px] font-bold uppercase tracking-wider text-slate-500">
                 <tr>
-                  <th className="py-3 px-4">Vật tư</th>
-                  <th className="py-3 px-4">Đơn vị</th>
-                  <th className="py-3 px-4">Tồn kho tổng</th>
-                  <th className="py-3 px-4 w-48">Số lượng cấp hôm nay</th>
+                  <th className="py-2.5 px-3.5">Vật tư</th>
+                  <th className="py-2.5 px-3.5">Đơn vị</th>
+                  <th className="py-2.5 px-3.5">Tồn kho</th>
+                  <th className="py-2.5 px-3.5 w-44">Số lượng cấp hôm nay</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100">
                 {activeTeam.assigned_materials.length === 0 ? (
                   <tr>
-                    <td colSpan={4} className="py-7 px-4 text-center text-xs text-slate-400">
-                      Tổ đội này chưa có loại vật tư nào. Bấm "Chỉnh danh sách vật tư" để thêm.
+                    <td colSpan={4} className="py-6 px-3.5 text-center text-xs text-slate-400">
+                      Chưa chọn vật tư cho tổ này. Bấm "Chọn vật tư tổ dùng" ở góc trên.
                     </td>
                   </tr>
                 ) : (
@@ -539,27 +588,21 @@ export default function MaterialIssuancePanel({
                     const numVal = Number(rawVal);
                     const overStock = numVal > stock;
                     return (
-                      <tr
-                        key={item.material_id}
-                        className={`transition ${numVal > 0 ? "bg-blue-50/30" : "hover:bg-slate-50/60"}`}
-                      >
-                        <td className="py-3 px-4">
-                          <div className="font-semibold text-slate-900">{item.material_name}</div>
-                          <div className="text-[11px] font-mono text-slate-400">{item.material_code}</div>
+                      <tr key={item.material_id} className={numVal > 0 ? "bg-blue-50/30" : ""}>
+                        <td className="py-2.5 px-3.5 font-semibold text-slate-900">
+                          {item.material_name}
                         </td>
-                        <td className="py-3 px-4 text-slate-600">{item.unit}</td>
-                        <td className="py-3 px-4">
+                        <td className="py-2.5 px-3.5 text-slate-600">{item.unit}</td>
+                        <td className="py-2.5 px-3.5">
                           <span
-                            className={`inline-flex items-center rounded-md px-2 py-0.5 text-xs font-semibold ${
-                              stock <= 0
-                                ? "bg-red-50 text-red-700"
-                                : "bg-slate-100 text-slate-800"
+                            className={`inline-flex rounded-md px-2 py-0.5 text-xs font-semibold ${
+                              stock <= 0 ? "bg-red-50 text-red-700" : "bg-slate-100 text-slate-800"
                             }`}
                           >
                             {stock} {item.unit}
                           </span>
                         </td>
-                        <td className="py-2.5 px-4">
+                        <td className="py-2 px-3.5">
                           <input
                             type="number"
                             step="any"
@@ -574,17 +617,12 @@ export default function MaterialIssuancePanel({
                             }
                             className={`w-full rounded-lg border px-3 py-1.5 text-sm font-bold focus:outline-none ${
                               overStock
-                                ? "border-red-400 bg-red-50 text-red-700 focus:border-red-500"
+                                ? "border-red-400 bg-red-50 text-red-700"
                                 : numVal > 0
-                                ? "border-blue-400 bg-white text-blue-700 focus:border-blue-500"
+                                ? "border-blue-400 bg-white text-blue-700"
                                 : "border-slate-300 bg-white text-slate-900 focus:border-blue-500"
                             }`}
                           />
-                          {overStock && (
-                            <div className="mt-1 text-[11px] font-medium text-red-600">
-                              Vượt tồn kho ({stock})
-                            </div>
-                          )}
                         </td>
                       </tr>
                     );
@@ -595,7 +633,7 @@ export default function MaterialIssuancePanel({
           </div>
           {feedback && (
             <div
-              className={`flex items-center gap-2 rounded-xl px-4 py-3 text-sm font-medium ${
+              className={`flex items-center gap-2 rounded-xl px-3.5 py-2.5 text-xs font-semibold ${
                 feedback.type === "ok"
                   ? "bg-emerald-50 text-emerald-800 border border-emerald-200"
                   : "bg-red-50 text-red-800 border border-red-200"
@@ -609,74 +647,65 @@ export default function MaterialIssuancePanel({
               <span>{feedback.text}</span>
             </div>
           )}
-          <div className="flex flex-wrap items-center justify-between gap-3 pt-1">
+          <div className="flex items-center justify-between gap-3">
             <span className="text-xs text-slate-500">
-              Đang nhập số lượng cho <strong className="text-slate-800">{activeItemsCount}</strong> loại vật tư
+              Đã nhập <strong className="text-slate-800">{activeItemsCount}</strong> loại vật tư
             </span>
             <button
               type="submit"
               disabled={loading || activeTeam.assigned_materials.length === 0}
-              className="inline-flex items-center gap-2 rounded-xl bg-blue-600 px-5 py-2.5 text-sm font-semibold text-white shadow-xs hover:bg-blue-700 transition cursor-pointer disabled:opacity-50"
+              className="inline-flex items-center gap-2 rounded-xl bg-blue-600 px-4 py-2 text-sm font-semibold text-white hover:bg-blue-700 transition cursor-pointer disabled:opacity-50"
             >
               <Save className="h-4 w-4" />
-              {loading ? "Đang lưu & trừ kho..." : "Lưu số lượng cấp hôm nay"}
+              {loading ? "Đang lưu..." : "Lưu cấp hôm nay"}
             </button>
           </div>
         </form>
       )}
-      <div className="rounded-2xl border border-slate-200/90 bg-white p-5 shadow-xs space-y-4">
-        <div className="flex items-center gap-2.5 border-b border-slate-100 pb-3.5">
-          <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-slate-100 text-slate-700">
-            <History className="h-5 w-5" />
-          </div>
-          <div>
-            <h3 className="text-base font-bold text-slate-900">
-              Lịch sử cấp vật tư theo ngày {activeTeam ? `• ${activeTeam.full_name}` : ""}
-            </h3>
-            <p className="text-xs text-slate-500">Chi tiết số lượng đã lấy theo từng ngày và vị trí thi công</p>
-          </div>
+      <div className="rounded-2xl border border-slate-200/90 bg-white p-4 sm:p-5 shadow-xs space-y-3.5">
+        <div className="flex items-center gap-2">
+          <History className="h-4 w-4 text-slate-700" />
+          <h3 className="text-sm font-bold uppercase tracking-wide text-slate-800">
+            Lịch sử cấp vật tư {activeTeam ? `• ${activeTeam.full_name}` : ""}
+          </h3>
         </div>
         <div className="overflow-x-auto rounded-xl border border-slate-200">
           <table className="w-full text-left text-sm">
             <thead className="bg-slate-50 border-b border-slate-200 text-[11px] font-bold uppercase tracking-wider text-slate-500">
               <tr>
-                <th className="py-3 px-4">Ngày cấp</th>
-                <th className="py-3 px-4">Tổ đội</th>
-                <th className="py-3 px-4">Gói & Vị trí thi công</th>
-                <th className="py-3 px-4">Vật tư & Số lượng đã lấy</th>
+                <th className="py-2.5 px-3.5">Ngày cấp</th>
+                <th className="py-2.5 px-3.5">Gói & Vị trí</th>
+                <th className="py-2.5 px-3.5">Vật tư & Số lượng đã lấy</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-100">
               {history.length === 0 ? (
                 <tr>
-                  <td colSpan={4} className="py-8 px-4 text-center text-xs text-slate-400">
+                  <td colSpan={3} className="py-6 px-3.5 text-center text-xs text-slate-400">
                     Chưa có lịch sử cấp vật tư cho tổ đội này.
                   </td>
                 </tr>
               ) : (
                 history.map((rec) => (
                   <tr key={rec.id} className="align-top hover:bg-slate-50/50">
-                    <td className="py-3.5 px-4 whitespace-nowrap">
-                      <span className="inline-flex rounded-md bg-slate-100 px-2.5 py-1 text-xs font-bold text-slate-800">
-                        {new Date(rec.issued_at).toLocaleDateString("vi-VN")}
-                      </span>
+                    <td className="py-3 px-3.5 whitespace-nowrap font-bold text-slate-800 text-xs">
+                      {new Date(rec.issued_at).toLocaleDateString("vi-VN")}
                     </td>
-                    <td className="py-3.5 px-4 font-semibold text-slate-900">{rec.recipient_name}</td>
-                    <td className="py-3.5 px-4 text-slate-700">
-                      <div className="font-semibold text-slate-800">{rec.purpose || "—"}</div>
-                      <div className="text-xs text-slate-500 mt-0.5">{rec.work_location || "—"}</div>
+                    <td className="py-3 px-3.5 text-slate-700">
+                      <div className="text-xs font-bold text-slate-800">{rec.purpose || "—"}</div>
+                      <div className="text-xs text-slate-500">{rec.work_location || "—"}</div>
                     </td>
-                    <td className="py-3.5 px-4">
+                    <td className="py-3 px-3.5">
                       <div className="flex flex-wrap gap-1.5">
                         {rec.items.map((item) => (
                           <span
                             key={item.id}
                             className="inline-flex items-center gap-1 rounded-lg border border-blue-100 bg-blue-50/70 px-2.5 py-1 text-xs text-slate-800"
                           >
-                            <span className="font-medium">{item.material_name}:</span>
-                            <span className="font-bold text-blue-700">
+                            <span>{item.material_name}:</span>
+                            <strong className="text-blue-700">
                               {item.quantity} {item.unit}
-                            </span>
+                            </strong>
                           </span>
                         ))}
                       </div>
