@@ -1,12 +1,9 @@
 import mysql from "mysql2/promise";
-
 declare global {
   var __mysqlPool: mysql.Pool | undefined;
   var __dbInitialized: boolean | undefined;
 }
-
 const useSsl = process.env.DB_SSL === "true";
-
 export const db =
   global.__mysqlPool ??
   mysql.createPool({
@@ -20,14 +17,11 @@ export const db =
     decimalNumbers: true,
     ssl: useSsl ? { rejectUnauthorized: false } : undefined,
   });
-
 if (process.env.NODE_ENV !== "production") {
   global.__mysqlPool = db;
 }
-
 export async function ensureDatabaseReady() {
   if (global.__dbInitialized) return;
-
   const dbName = process.env.DB_NAME || "material_management";
   const bootstrapConn = await mysql.createConnection({
     host: process.env.DB_HOST || "127.0.0.1",
@@ -36,13 +30,11 @@ export async function ensureDatabaseReady() {
     password: process.env.DB_PASSWORD || "",
     ssl: useSsl ? { rejectUnauthorized: false } : undefined,
   });
-
   try {
     await bootstrapConn.query(
       `CREATE DATABASE IF NOT EXISTS \`${dbName}\` CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci`
     );
     await bootstrapConn.query(`USE \`${dbName}\``);
-
     await bootstrapConn.query(`
       CREATE TABLE IF NOT EXISTS users (
         id BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
@@ -59,7 +51,6 @@ export async function ensureDatabaseReady() {
         INDEX idx_user_status (status)
       )
     `);
-
     await bootstrapConn.query(`
       CREATE TABLE IF NOT EXISTS admin_notifications (
         id BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
@@ -73,7 +64,6 @@ export async function ensureDatabaseReady() {
         INDEX idx_notif_unread (is_read, created_at)
       )
     `);
-
     await bootstrapConn.query(`
       CREATE TABLE IF NOT EXISTS recipients (
         id BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
@@ -86,7 +76,6 @@ export async function ensureDatabaseReady() {
         INDEX idx_recipient_name (full_name)
       )
     `);
-
     await bootstrapConn.query(`
       CREATE TABLE IF NOT EXISTS materials (
         id BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
@@ -103,13 +92,13 @@ export async function ensureDatabaseReady() {
         INDEX idx_material_name (name)
       )
     `);
-
     await bootstrapConn.query(`
       CREATE TABLE IF NOT EXISTS issuances (
         id BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
         code VARCHAR(60) NOT NULL UNIQUE,
         recipient_id BIGINT UNSIGNED NOT NULL,
         purpose VARCHAR(255) NULL,
+        work_location VARCHAR(255) NULL,
         issue_type ENUM('CONSUMABLE', 'LOAN') NOT NULL DEFAULT 'CONSUMABLE',
         issued_by BIGINT UNSIGNED NOT NULL,
         issued_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
@@ -119,7 +108,9 @@ export async function ensureDatabaseReady() {
         INDEX idx_issuance_date (issued_at)
       )
     `);
-
+    await bootstrapConn.query(
+      `ALTER TABLE issuances ADD COLUMN IF NOT EXISTS work_location VARCHAR(255) NULL AFTER purpose`
+    ).catch(() => {});
     await bootstrapConn.query(`
       CREATE TABLE IF NOT EXISTS issuance_items (
         id BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
@@ -131,7 +122,6 @@ export async function ensureDatabaseReady() {
         CONSTRAINT fk_item_material FOREIGN KEY (material_id) REFERENCES materials(id)
       )
     `);
-
     await bootstrapConn.query(`
       CREATE TABLE IF NOT EXISTS audit_logs (
         id BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
@@ -146,7 +136,6 @@ export async function ensureDatabaseReady() {
         INDEX idx_audit_time (created_at)
       )
     `);
-
     global.__dbInitialized = true;
   } finally {
     await bootstrapConn.end();
