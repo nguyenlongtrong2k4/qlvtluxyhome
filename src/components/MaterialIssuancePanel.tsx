@@ -255,10 +255,10 @@ export default function MaterialIssuancePanel({
   const activeRecipient = recipients.find((r) => r.id === selectedRecipientId);
   return (
     <div className="space-y-6">
-      <section className="rounded-2xl border border-slate-200/90 bg-white p-5 shadow-xs space-y-4">
+      <section className="rounded-2xl border border-indigo-200/80 bg-gradient-to-b from-indigo-50/40 via-white to-white p-5 shadow-xs space-y-4">
         <div className="flex flex-wrap items-center justify-between gap-3">
-          <div className="flex items-center gap-2.5">
-            <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-blue-50 text-blue-600">
+          <div className="flex items-center gap-3">
+            <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-gradient-to-br from-indigo-600 to-blue-600 text-white shadow-xs">
               <Users className="h-4 w-4" />
             </div>
             <div>
@@ -271,7 +271,7 @@ export default function MaterialIssuancePanel({
           <button
             type="button"
             onClick={() => setShowAddRecipient((v) => !v)}
-            className="inline-flex items-center gap-1.5 rounded-xl bg-slate-900 px-3.5 py-2 text-xs font-semibold text-white shadow-xs hover:bg-slate-800 transition cursor-pointer"
+            className="inline-flex items-center gap-1.5 rounded-xl bg-gradient-to-r from-indigo-600 to-blue-600 px-3.5 py-2 text-xs font-semibold text-white shadow-xs hover:from-indigo-700 hover:to-blue-700 transition cursor-pointer"
           >
             <UserPlus className="h-3.5 w-3.5" />
             Thêm người được cấp
@@ -281,16 +281,16 @@ export default function MaterialIssuancePanel({
           <form
             ref={addBoxRef}
             onSubmit={handleAddRecipient}
-            className="rounded-xl border border-blue-200 bg-gradient-to-br from-blue-50/70 to-white p-4 space-y-3"
+            className="rounded-xl border border-indigo-300 bg-gradient-to-r from-indigo-50 via-blue-50 to-sky-50 p-4 space-y-3"
           >
             <div className="flex items-center justify-between">
-              <span className="text-xs font-bold uppercase tracking-wide text-blue-900">
+              <span className="text-xs font-bold uppercase tracking-wide text-indigo-900">
                 Thêm người được cấp mới
               </span>
               <button
                 type="button"
                 onClick={() => setShowAddRecipient(false)}
-                className="rounded-lg p-1 text-slate-400 hover:bg-slate-200/70 hover:text-slate-700 cursor-pointer"
+                className="rounded-lg p-1 text-indigo-400 hover:bg-indigo-100 hover:text-indigo-800 cursor-pointer"
               >
                 <X className="h-4 w-4" />
               </button>
@@ -302,14 +302,14 @@ export default function MaterialIssuancePanel({
                 value={newName}
                 onChange={(e) => setNewName(e.target.value)}
                 placeholder="Tên người / tổ nhận (VD: Anh Ninh / Đội Shophouse)"
-                className="w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2 text-sm text-slate-900 placeholder:text-slate-400 focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500/15"
+                className="w-full rounded-xl border border-indigo-200 bg-white px-3.5 py-2 text-sm text-slate-900 placeholder:text-slate-400 focus:border-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-500/20"
               />
               <input
                 type="text"
                 value={newNote}
                 onChange={(e) => setNewNote(e.target.value)}
                 placeholder="Khu vực / ghi chú (VD: Taseco Long Biên)"
-                className="w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2 text-sm text-slate-900 placeholder:text-slate-400 focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500/15"
+                className="w-full rounded-xl border border-indigo-200 bg-white px-3.5 py-2 text-sm text-slate-900 placeholder:text-slate-400 focus:border-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-500/20"
               />
             </div>
             <div className="flex justify-end gap-2 pt-1">
@@ -323,7 +323,7 @@ export default function MaterialIssuancePanel({
               <button
                 type="submit"
                 disabled={submitting}
-                className="rounded-xl bg-blue-600 px-4 py-1.5 text-xs font-semibold text-white shadow-xs hover:bg-blue-700 cursor-pointer disabled:opacity-60"
+                className="rounded-xl bg-indigo-600 px-4 py-1.5 text-xs font-semibold text-white shadow-xs hover:bg-indigo-700 cursor-pointer disabled:opacity-60"
               >
                 Lưu người nhận
               </button>
@@ -332,7 +332,7 @@ export default function MaterialIssuancePanel({
         )}
         <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2 lg:grid-cols-4">
           {recipients.length === 0 ? (
-            <div className="col-span-full rounded-xl border border-dashed border-slate-200 bg-slate-50/50 py-6 text-center text-xs text-slate-500">
+            <div className="col-span-full rounded-xl border border-dashed border-indigo-200 bg-indigo-50/40 py-6 text-center text-xs font-medium text-indigo-700/80">
               Chưa có người được cấp. Bấm "Thêm người được cấp" để tạo mới.
             </div>
           ) : (
@@ -345,15 +345,15 @@ export default function MaterialIssuancePanel({
                   onClick={() => handleSelectRecipient(rec)}
                   className={`group flex items-center gap-3 rounded-xl border p-3 text-left transition cursor-pointer ${
                     isSelected
-                      ? "border-blue-600 bg-blue-600 text-white shadow-sm ring-2 ring-blue-600/20"
-                      : "border-slate-200 bg-slate-50/70 text-slate-800 hover:border-slate-300 hover:bg-white"
+                      ? "border-blue-500 bg-gradient-to-r from-blue-600 to-indigo-600 text-white shadow-md ring-2 ring-blue-500/30"
+                      : "border-slate-200 bg-white text-slate-800 hover:border-indigo-300 hover:bg-indigo-50/40"
                   }`}
                 >
                   <div
                     className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-lg text-xs font-bold ${
                       isSelected
-                        ? "bg-white/20 text-white"
-                        : "bg-blue-100 text-blue-700 group-hover:bg-blue-600 group-hover:text-white transition"
+                        ? "bg-white text-blue-700"
+                        : "bg-gradient-to-br from-indigo-500 to-blue-600 text-white"
                     }`}
                   >
                     {getInitials(rec.full_name)}
@@ -377,17 +377,17 @@ export default function MaterialIssuancePanel({
       {activeRecipient && (
         <form
           onSubmit={handleConfirmIssue}
-          className="rounded-2xl border border-slate-200/90 bg-white p-5 shadow-xs space-y-4"
+          className="rounded-2xl border border-sky-200/90 bg-white p-5 shadow-xs space-y-4"
         >
           <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 pb-4">
-            <div className="flex items-center gap-2.5">
-              <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-emerald-50 text-emerald-600">
+            <div className="flex items-center gap-3">
+              <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-gradient-to-br from-emerald-500 to-teal-600 text-white shadow-xs">
                 <Package className="h-4 w-4" />
               </div>
               <div>
                 <h3 className="text-sm font-bold text-slate-900">
                   Cấp vật tư cho{" "}
-                  <span className="rounded-md bg-blue-50 px-2 py-0.5 text-blue-700">
+                  <span className="rounded-lg bg-blue-600 px-2.5 py-0.5 text-white">
                     {activeRecipient.full_name}
                   </span>
                 </h3>
@@ -397,15 +397,15 @@ export default function MaterialIssuancePanel({
               </div>
             </div>
             <div className="flex flex-wrap items-center gap-2">
-              <div className="rounded-xl border border-slate-200 bg-slate-50 px-3 py-1.5 text-xs text-slate-600">
-                Đang chọn: <strong className="text-slate-900">{selectedItems.length}</strong> loại (
+              <div className="rounded-xl border border-sky-200 bg-sky-50 px-3 py-1.5 text-xs text-sky-900">
+                Đang chọn: <strong>{selectedItems.length}</strong> loại (
                 <strong className="text-blue-700">{totalSelectedUnits}</strong> đầu mục)
               </div>
               {selectedItems.length > 0 && (
                 <button
                   type="button"
                   onClick={() => setQuantities({})}
-                  className="inline-flex items-center gap-1 rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs font-semibold text-slate-600 hover:bg-slate-50 cursor-pointer"
+                  className="inline-flex items-center gap-1 rounded-xl border border-amber-200 bg-amber-50 px-3 py-2 text-xs font-semibold text-amber-800 hover:bg-amber-100 cursor-pointer"
                 >
                   <RotateCcw className="h-3.5 w-3.5" />
                   Đặt lại
@@ -414,7 +414,7 @@ export default function MaterialIssuancePanel({
               <button
                 type="submit"
                 disabled={submitting || selectedItems.length === 0}
-                className="inline-flex items-center gap-1.5 rounded-xl bg-blue-600 px-4 py-2 text-xs font-semibold text-white shadow-xs hover:bg-blue-700 transition cursor-pointer disabled:opacity-50"
+                className="inline-flex items-center gap-1.5 rounded-xl bg-gradient-to-r from-emerald-600 to-teal-600 px-4 py-2 text-xs font-semibold text-white shadow-xs hover:from-emerald-700 hover:to-teal-700 transition cursor-pointer disabled:opacity-50"
               >
                 <Save className="h-3.5 w-3.5" />
                 {submitting ? "Đang trừ kho..." : "Lưu cấp & trừ kho"}
@@ -423,13 +423,13 @@ export default function MaterialIssuancePanel({
           </div>
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
             <div className="relative">
-              <Search className="h-4 w-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
+              <Search className="h-4 w-4 text-sky-600 absolute left-3 top-1/2 -translate-y-1/2" />
               <input
                 type="text"
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
                 placeholder="Tìm tên hoặc mã vật tư..."
-                className="w-full rounded-xl border border-slate-300 bg-slate-50/50 pl-9 pr-3 py-2 text-sm text-slate-900 placeholder:text-slate-400 focus:bg-white focus:border-blue-500 focus:outline-none"
+                className="w-full rounded-xl border border-sky-200 bg-sky-50/40 pl-9 pr-3 py-2 text-sm text-slate-900 placeholder:text-slate-400 focus:bg-white focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500/15"
               />
             </div>
             <input
@@ -437,19 +437,19 @@ export default function MaterialIssuancePanel({
               required
               value={issuedDate}
               onChange={(e) => setIssuedDate(e.target.value)}
-              className="w-full rounded-xl border border-slate-300 bg-slate-50/50 px-3.5 py-2 text-sm text-slate-900 focus:bg-white focus:border-blue-500 focus:outline-none"
+              className="w-full rounded-xl border border-sky-200 bg-sky-50/40 px-3.5 py-2 text-sm text-slate-900 focus:bg-white focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500/15"
             />
             <input
               type="text"
               value={noteLocation}
               onChange={(e) => setNoteLocation(e.target.value)}
               placeholder="Vị trí thi công / ghi chú (VD: Lô LK8)"
-              className="w-full rounded-xl border border-slate-300 bg-slate-50/50 px-3.5 py-2 text-sm text-slate-900 placeholder:text-slate-400 focus:bg-white focus:border-blue-500 focus:outline-none"
+              className="w-full rounded-xl border border-sky-200 bg-sky-50/40 px-3.5 py-2 text-sm text-slate-900 placeholder:text-slate-400 focus:bg-white focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500/15"
             />
           </div>
           <div className="overflow-x-auto rounded-xl border border-slate-200">
             <table className="w-full text-left text-sm">
-              <thead className="bg-slate-50/90 border-b border-slate-200 text-[11px] font-bold uppercase tracking-wider text-slate-500">
+              <thead className="bg-gradient-to-r from-sky-50 via-indigo-50/60 to-slate-50 border-b border-sky-200/70 text-[11px] font-bold uppercase tracking-wider text-slate-700">
                 <tr>
                   <th className="py-3 px-4">Vật tư</th>
                   <th className="py-3 px-4">Tồn tổng</th>
@@ -473,13 +473,15 @@ export default function MaterialIssuancePanel({
                       <tr
                         key={mat.id}
                         className={`transition ${
-                          qty > 0 ? "bg-blue-50/50" : "hover:bg-slate-50/70"
+                          qty > 0
+                            ? "bg-sky-50/90 border-l-4 border-l-blue-600"
+                            : "hover:bg-sky-50/30"
                         }`}
                       >
                         <td className="py-3 px-4">
                           <div className="font-semibold text-slate-900">{mat.name}</div>
                           <div className="mt-0.5 flex items-center gap-2 text-[11px] text-slate-500">
-                            <span className="rounded bg-slate-100 px-1.5 py-0.5 font-medium text-slate-600">
+                            <span className="rounded-md bg-indigo-100/80 px-1.5 py-0.5 font-semibold text-indigo-700">
                               {mat.code}
                             </span>
                             <span>Đơn vị: {mat.unit}</span>
@@ -495,7 +497,7 @@ export default function MaterialIssuancePanel({
                               type="button"
                               onClick={() => stepQuantity(mat.id, totalStock, -1)}
                               disabled={qty <= 0}
-                              className="flex h-8 w-8 items-center justify-center rounded-lg border border-slate-300 bg-white text-slate-700 hover:bg-slate-100 disabled:opacity-40 cursor-pointer"
+                              className="flex h-8 w-8 items-center justify-center rounded-lg border border-rose-200 bg-rose-50 text-rose-700 hover:bg-rose-100 disabled:opacity-40 cursor-pointer"
                               title="Giảm 1"
                             >
                               <Minus className="h-3.5 w-3.5" />
@@ -508,13 +510,17 @@ export default function MaterialIssuancePanel({
                               value={qty || ""}
                               placeholder="0"
                               onChange={(e) => setExactQuantity(mat.id, totalStock, e.target.value)}
-                              className="h-8 w-20 rounded-lg border border-slate-300 bg-white px-2 text-center text-sm font-bold text-blue-700 focus:border-blue-500 focus:outline-none"
+                              className={`h-8 w-20 rounded-lg border px-2 text-center text-sm font-bold focus:outline-none ${
+                                qty > 0
+                                  ? "border-blue-500 bg-white text-blue-700 ring-2 ring-blue-500/20"
+                                  : "border-slate-300 bg-white text-slate-700 focus:border-blue-500"
+                              }`}
                             />
                             <button
                               type="button"
                               onClick={() => stepQuantity(mat.id, totalStock, 1)}
                               disabled={qty >= totalStock}
-                              className="flex h-8 w-8 items-center justify-center rounded-lg border border-slate-300 bg-white text-slate-700 hover:bg-slate-100 disabled:opacity-40 cursor-pointer"
+                              className="flex h-8 w-8 items-center justify-center rounded-lg border border-blue-200 bg-blue-50 text-blue-700 hover:bg-blue-100 disabled:opacity-40 cursor-pointer"
                               title="Tăng 1"
                             >
                               <Plus className="h-3.5 w-3.5" />
@@ -525,7 +531,7 @@ export default function MaterialIssuancePanel({
                                   key={step}
                                   type="button"
                                   onClick={() => stepQuantity(mat.id, totalStock, step)}
-                                  className="hidden sm:inline-flex h-7 items-center rounded-md border border-slate-200 bg-slate-50 px-2 text-[11px] font-semibold text-slate-600 hover:border-blue-300 hover:bg-blue-50 hover:text-blue-700 cursor-pointer"
+                                  className="hidden sm:inline-flex h-7 items-center rounded-md border border-indigo-200 bg-indigo-50 px-2 text-[11px] font-bold text-indigo-700 hover:bg-indigo-600 hover:text-white transition cursor-pointer"
                                 >
                                   +{step}
                                 </button>
@@ -537,8 +543,8 @@ export default function MaterialIssuancePanel({
                           <span
                             className={`inline-flex items-center rounded-lg px-2.5 py-1 text-xs font-bold ${
                               qty > 0
-                                ? "bg-emerald-100/80 text-emerald-800"
-                                : "bg-slate-100 text-slate-600"
+                                ? "bg-emerald-600 text-white shadow-2xs"
+                                : "bg-slate-100 text-slate-700"
                             }`}
                           >
                             {remainingStock} {mat.unit}
@@ -569,10 +575,10 @@ export default function MaterialIssuancePanel({
           )}
         </form>
       )}
-      <section className="rounded-2xl border border-slate-200/90 bg-white p-5 shadow-xs space-y-4">
+      <section className="rounded-2xl border border-violet-200/80 bg-white p-5 shadow-xs space-y-4">
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <div className="flex items-center gap-2.5">
-            <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-slate-100 text-slate-700">
+          <div className="flex items-center gap-3">
+            <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-gradient-to-br from-violet-600 to-purple-600 text-white shadow-xs">
               <History className="h-4 w-4" />
             </div>
             <div>
@@ -588,8 +594,8 @@ export default function MaterialIssuancePanel({
               onClick={() => setFilterBySelected((v) => !v)}
               className={`rounded-xl border px-3 py-1.5 text-xs font-semibold transition cursor-pointer ${
                 filterBySelected
-                  ? "border-blue-600 bg-blue-50 text-blue-700"
-                  : "border-slate-200 bg-white text-slate-600 hover:bg-slate-50"
+                  ? "border-violet-600 bg-violet-600 text-white"
+                  : "border-violet-200 bg-violet-50 text-violet-700 hover:bg-violet-100"
               }`}
             >
               {filterBySelected
@@ -600,7 +606,7 @@ export default function MaterialIssuancePanel({
         </div>
         <div className="overflow-x-auto rounded-xl border border-slate-200">
           <table className="w-full text-left text-sm">
-            <thead className="bg-slate-50/90 border-b border-slate-200 text-[11px] font-bold uppercase tracking-wider text-slate-500">
+            <thead className="bg-gradient-to-r from-violet-50 via-purple-50/50 to-slate-50 border-b border-violet-200/70 text-[11px] font-bold uppercase tracking-wider text-slate-700">
               <tr>
                 <th className="py-3 px-4">Ngày cấp</th>
                 <th className="py-3 px-4">Người được cấp</th>
@@ -617,8 +623,8 @@ export default function MaterialIssuancePanel({
                 </tr>
               ) : (
                 history.map((rec) => (
-                  <tr key={rec.id} className="align-top hover:bg-slate-50/60">
-                    <td className="py-3.5 px-4 whitespace-nowrap text-xs font-bold text-slate-800">
+                  <tr key={rec.id} className="align-top hover:bg-violet-50/30">
+                    <td className="py-3.5 px-4 whitespace-nowrap text-xs font-bold text-violet-800">
                       {new Date(rec.issued_at).toLocaleDateString("vi-VN")}
                     </td>
                     <td className="py-3.5 px-4 font-semibold text-slate-900">
@@ -632,10 +638,10 @@ export default function MaterialIssuancePanel({
                         {rec.items.map((item) => (
                           <span
                             key={item.id}
-                            className="inline-flex items-center gap-1 rounded-lg border border-blue-100 bg-blue-50/80 px-2.5 py-1 text-xs text-slate-800"
+                            className="inline-flex items-center gap-1 rounded-lg border border-rose-200 bg-rose-50 px-2.5 py-1 text-xs text-slate-800"
                           >
                             <span>{item.material_name}:</span>
-                            <strong className="text-blue-700">
+                            <strong className="text-rose-700">
                               -{item.quantity} {item.unit}
                             </strong>
                           </span>
