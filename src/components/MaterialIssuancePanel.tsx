@@ -12,6 +12,7 @@ import {
   CheckCircle2,
   AlertTriangle,
   X,
+  Package,
 } from "lucide-react";
 interface MaterialOption {
   id: number;
@@ -44,6 +45,12 @@ interface IssuanceHistoryRecord {
   work_location?: string | null;
   issued_at: string;
   items: IssuanceItemDetail[];
+}
+function getInitials(name: string) {
+  const parts = name.trim().split(/\s+/).filter(Boolean);
+  if (parts.length === 0) return "?";
+  if (parts.length === 1) return parts[0].slice(0, 2).toUpperCase();
+  return `${parts[0][0]}${parts[parts.length - 1][0]}`.toUpperCase();
 }
 export default function MaterialIssuancePanel({
   materials,
@@ -202,6 +209,11 @@ export default function MaterialIssuancePanel({
       }))
       .filter((it) => it.quantity > 0);
   }, [quantities]);
+  const totalSelectedUnits = useMemo(() => {
+    return Number(
+      selectedItems.reduce((sum, item) => sum + item.quantity, 0).toFixed(3)
+    );
+  }, [selectedItems]);
   async function handleConfirmIssue(e: React.FormEvent) {
     e.preventDefault();
     if (!selectedRecipientId) {
@@ -242,19 +254,24 @@ export default function MaterialIssuancePanel({
   }
   const activeRecipient = recipients.find((r) => r.id === selectedRecipientId);
   return (
-    <div className="space-y-5">
-      <div className="rounded-2xl border border-slate-200 bg-white p-4 sm:p-5 shadow-xs space-y-3.5">
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <div className="flex items-center gap-2">
-            <Users className="h-4 w-4 text-blue-600" />
-            <h2 className="text-sm font-bold uppercase tracking-wide text-slate-800">
-              Người được cấp
-            </h2>
+    <div className="space-y-6">
+      <section className="rounded-2xl border border-slate-200/90 bg-white p-5 shadow-xs space-y-4">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div className="flex items-center gap-2.5">
+            <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-blue-50 text-blue-600">
+              <Users className="h-4 w-4" />
+            </div>
+            <div>
+              <h2 className="text-sm font-bold text-slate-900">Danh sách người được cấp</h2>
+              <p className="text-xs text-slate-500">
+                Bấm vào người nhận để mở danh sách vật tư và cấp số lượng trực tiếp
+              </p>
+            </div>
           </div>
           <button
             type="button"
             onClick={() => setShowAddRecipient((v) => !v)}
-            className="inline-flex items-center gap-1.5 rounded-lg bg-slate-900 px-3 py-1.5 text-xs font-semibold text-white hover:bg-slate-800 transition cursor-pointer"
+            className="inline-flex items-center gap-1.5 rounded-xl bg-slate-900 px-3.5 py-2 text-xs font-semibold text-white shadow-xs hover:bg-slate-800 transition cursor-pointer"
           >
             <UserPlus className="h-3.5 w-3.5" />
             Thêm người được cấp
@@ -264,57 +281,59 @@ export default function MaterialIssuancePanel({
           <form
             ref={addBoxRef}
             onSubmit={handleAddRecipient}
-            className="rounded-xl border border-blue-200 bg-blue-50/40 p-3.5 space-y-2.5"
+            className="rounded-xl border border-blue-200 bg-gradient-to-br from-blue-50/70 to-white p-4 space-y-3"
           >
             <div className="flex items-center justify-between">
-              <span className="text-xs font-bold text-slate-800">Thêm người được cấp mới</span>
+              <span className="text-xs font-bold uppercase tracking-wide text-blue-900">
+                Thêm người được cấp mới
+              </span>
               <button
                 type="button"
                 onClick={() => setShowAddRecipient(false)}
-                className="rounded-md p-1 text-slate-400 hover:bg-slate-200/70 hover:text-slate-700 cursor-pointer"
+                className="rounded-lg p-1 text-slate-400 hover:bg-slate-200/70 hover:text-slate-700 cursor-pointer"
               >
                 <X className="h-4 w-4" />
               </button>
             </div>
-            <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
               <input
                 type="text"
                 required
                 value={newName}
                 onChange={(e) => setNewName(e.target.value)}
                 placeholder="Tên người / tổ nhận (VD: Anh Ninh / Đội Shophouse)"
-                className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 focus:border-blue-500 focus:outline-none"
+                className="w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2 text-sm text-slate-900 placeholder:text-slate-400 focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500/15"
               />
               <input
                 type="text"
                 value={newNote}
                 onChange={(e) => setNewNote(e.target.value)}
-                placeholder="Ghi chú / khu vực (không bắt buộc)"
-                className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 focus:border-blue-500 focus:outline-none"
+                placeholder="Khu vực / ghi chú (VD: Taseco Long Biên)"
+                className="w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2 text-sm text-slate-900 placeholder:text-slate-400 focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500/15"
               />
             </div>
-            <div className="flex justify-end gap-2">
+            <div className="flex justify-end gap-2 pt-1">
               <button
                 type="button"
                 onClick={() => setShowAddRecipient(false)}
-                className="rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs font-medium text-slate-600 hover:bg-slate-50 cursor-pointer"
+                className="rounded-xl border border-slate-300 bg-white px-3.5 py-1.5 text-xs font-semibold text-slate-600 hover:bg-slate-50 cursor-pointer"
               >
                 Hủy
               </button>
               <button
                 type="submit"
                 disabled={submitting}
-                className="rounded-lg bg-blue-600 px-3.5 py-1.5 text-xs font-semibold text-white hover:bg-blue-700 cursor-pointer disabled:opacity-60"
+                className="rounded-xl bg-blue-600 px-4 py-1.5 text-xs font-semibold text-white shadow-xs hover:bg-blue-700 cursor-pointer disabled:opacity-60"
               >
                 Lưu người nhận
               </button>
             </div>
           </form>
         )}
-        <div className="flex flex-wrap gap-2">
+        <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2 lg:grid-cols-4">
           {recipients.length === 0 ? (
-            <div className="w-full rounded-xl border border-dashed border-slate-200 py-5 text-center text-xs text-slate-400">
-              Chưa có người được cấp. Bấm "Thêm người được cấp" để bắt đầu.
+            <div className="col-span-full rounded-xl border border-dashed border-slate-200 bg-slate-50/50 py-6 text-center text-xs text-slate-500">
+              Chưa có người được cấp. Bấm "Thêm người được cấp" để tạo mới.
             </div>
           ) : (
             recipients.map((rec) => {
@@ -324,68 +343,93 @@ export default function MaterialIssuancePanel({
                   key={rec.id}
                   type="button"
                   onClick={() => handleSelectRecipient(rec)}
-                  className={`rounded-xl border px-3.5 py-2 text-left transition cursor-pointer ${
+                  className={`group flex items-center gap-3 rounded-xl border p-3 text-left transition cursor-pointer ${
                     isSelected
-                      ? "border-blue-600 bg-blue-600 text-white shadow-xs"
-                      : "border-slate-200 bg-slate-50 text-slate-800 hover:bg-white"
+                      ? "border-blue-600 bg-blue-600 text-white shadow-sm ring-2 ring-blue-600/20"
+                      : "border-slate-200 bg-slate-50/70 text-slate-800 hover:border-slate-300 hover:bg-white"
                   }`}
                 >
-                  <div className="text-sm font-bold">{rec.full_name}</div>
-                  {rec.note && (
-                    <div className={`text-[11px] ${isSelected ? "text-blue-100" : "text-slate-500"}`}>
-                      {rec.note}
+                  <div
+                    className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-lg text-xs font-bold ${
+                      isSelected
+                        ? "bg-white/20 text-white"
+                        : "bg-blue-100 text-blue-700 group-hover:bg-blue-600 group-hover:text-white transition"
+                    }`}
+                  >
+                    {getInitials(rec.full_name)}
+                  </div>
+                  <div className="min-w-0 flex-1">
+                    <div className="truncate text-sm font-bold">{rec.full_name}</div>
+                    <div
+                      className={`truncate text-[11px] ${
+                        isSelected ? "text-blue-100" : "text-slate-500"
+                      }`}
+                    >
+                      {rec.note || "Nhấn để cấp vật tư"}
                     </div>
-                  )}
+                  </div>
                 </button>
               );
             })
           )}
         </div>
-      </div>
+      </section>
       {activeRecipient && (
         <form
           onSubmit={handleConfirmIssue}
-          className="rounded-2xl border border-slate-200 bg-white p-4 sm:p-5 shadow-xs space-y-4"
+          className="rounded-2xl border border-slate-200/90 bg-white p-5 shadow-xs space-y-4"
         >
-          <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 pb-3">
-            <div>
-              <h3 className="text-sm font-bold uppercase tracking-wide text-slate-800">
-                Cấp vật tư cho: <span className="text-blue-600">{activeRecipient.full_name}</span>
-              </h3>
-              <p className="text-xs text-slate-500">
-                Toàn bộ vật tư hiện có bên dưới — bấm +/- hoặc nhập số lượng cấp để trừ tồn kho tổng
-              </p>
+          <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 pb-4">
+            <div className="flex items-center gap-2.5">
+              <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-emerald-50 text-emerald-600">
+                <Package className="h-4 w-4" />
+              </div>
+              <div>
+                <h3 className="text-sm font-bold text-slate-900">
+                  Cấp vật tư cho{" "}
+                  <span className="rounded-md bg-blue-50 px-2 py-0.5 text-blue-700">
+                    {activeRecipient.full_name}
+                  </span>
+                </h3>
+                <p className="text-xs text-slate-500">
+                  Dùng nút cộng/trừ hoặc nhập số lượng cấp để trừ trực tiếp tồn kho tổng
+                </p>
+              </div>
             </div>
-            <div className="flex items-center gap-2">
+            <div className="flex flex-wrap items-center gap-2">
+              <div className="rounded-xl border border-slate-200 bg-slate-50 px-3 py-1.5 text-xs text-slate-600">
+                Đang chọn: <strong className="text-slate-900">{selectedItems.length}</strong> loại (
+                <strong className="text-blue-700">{totalSelectedUnits}</strong> đầu mục)
+              </div>
               {selectedItems.length > 0 && (
                 <button
                   type="button"
                   onClick={() => setQuantities({})}
-                  className="inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-medium text-slate-600 hover:bg-slate-50 cursor-pointer"
+                  className="inline-flex items-center gap-1 rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs font-semibold text-slate-600 hover:bg-slate-50 cursor-pointer"
                 >
                   <RotateCcw className="h-3.5 w-3.5" />
-                  Đặt lại về 0
+                  Đặt lại
                 </button>
               )}
               <button
                 type="submit"
                 disabled={submitting || selectedItems.length === 0}
-                className="inline-flex items-center gap-1.5 rounded-xl bg-blue-600 px-4 py-2 text-xs font-semibold text-white hover:bg-blue-700 transition cursor-pointer disabled:opacity-50"
+                className="inline-flex items-center gap-1.5 rounded-xl bg-blue-600 px-4 py-2 text-xs font-semibold text-white shadow-xs hover:bg-blue-700 transition cursor-pointer disabled:opacity-50"
               >
                 <Save className="h-3.5 w-3.5" />
-                {submitting ? "Đang trừ kho..." : `Lưu cấp (${selectedItems.length} loại)`}
+                {submitting ? "Đang trừ kho..." : "Lưu cấp & trừ kho"}
               </button>
             </div>
           </div>
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
-            <div className="relative sm:col-span-1">
-              <Search className="h-3.5 w-3.5 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
+            <div className="relative">
+              <Search className="h-4 w-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
               <input
                 type="text"
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
-                placeholder="Tìm vật tư..."
-                className="w-full rounded-lg border border-slate-300 bg-white pl-8 pr-3 py-1.5 text-sm text-slate-900 focus:border-blue-500 focus:outline-none"
+                placeholder="Tìm tên hoặc mã vật tư..."
+                className="w-full rounded-xl border border-slate-300 bg-slate-50/50 pl-9 pr-3 py-2 text-sm text-slate-900 placeholder:text-slate-400 focus:bg-white focus:border-blue-500 focus:outline-none"
               />
             </div>
             <input
@@ -393,31 +437,31 @@ export default function MaterialIssuancePanel({
               required
               value={issuedDate}
               onChange={(e) => setIssuedDate(e.target.value)}
-              className="w-full rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-sm text-slate-900 focus:border-blue-500 focus:outline-none"
+              className="w-full rounded-xl border border-slate-300 bg-slate-50/50 px-3.5 py-2 text-sm text-slate-900 focus:bg-white focus:border-blue-500 focus:outline-none"
             />
             <input
               type="text"
               value={noteLocation}
               onChange={(e) => setNoteLocation(e.target.value)}
-              placeholder="Vị trí / ghi chú cấp (VD: Shophouse LK8)"
-              className="w-full rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-sm text-slate-900 focus:border-blue-500 focus:outline-none"
+              placeholder="Vị trí thi công / ghi chú (VD: Lô LK8)"
+              className="w-full rounded-xl border border-slate-300 bg-slate-50/50 px-3.5 py-2 text-sm text-slate-900 placeholder:text-slate-400 focus:bg-white focus:border-blue-500 focus:outline-none"
             />
           </div>
           <div className="overflow-x-auto rounded-xl border border-slate-200">
             <table className="w-full text-left text-sm">
-              <thead className="bg-slate-50 border-b border-slate-200 text-[11px] font-bold uppercase tracking-wider text-slate-500">
+              <thead className="bg-slate-50/90 border-b border-slate-200 text-[11px] font-bold uppercase tracking-wider text-slate-500">
                 <tr>
-                  <th className="py-2.5 px-3.5">Vật tư</th>
-                  <th className="py-2.5 px-3.5">Tồn tổng</th>
-                  <th className="py-2.5 px-3.5">Số lượng cấp</th>
-                  <th className="py-2.5 px-3.5">Tồn sau cấp</th>
+                  <th className="py-3 px-4">Vật tư</th>
+                  <th className="py-3 px-4">Tồn tổng</th>
+                  <th className="py-3 px-4">Số lượng cấp</th>
+                  <th className="py-3 px-4">Tồn sau cấp</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100">
                 {visibleMaterials.length === 0 ? (
                   <tr>
-                    <td colSpan={4} className="py-6 px-3.5 text-center text-xs text-slate-400">
-                      Không có vật tư nào.
+                    <td colSpan={4} className="py-8 px-4 text-center text-xs text-slate-400">
+                      Không tìm thấy vật tư phù hợp.
                     </td>
                   </tr>
                 ) : (
@@ -428,19 +472,25 @@ export default function MaterialIssuancePanel({
                     return (
                       <tr
                         key={mat.id}
-                        className={`transition ${qty > 0 ? "bg-blue-50/40" : "hover:bg-slate-50/60"}`}
+                        className={`transition ${
+                          qty > 0 ? "bg-blue-50/50" : "hover:bg-slate-50/70"
+                        }`}
                       >
-                        <td className="py-2.5 px-3.5">
+                        <td className="py-3 px-4">
                           <div className="font-semibold text-slate-900">{mat.name}</div>
-                          <div className="text-[11px] text-slate-400">
-                            {mat.code} • {mat.unit}
+                          <div className="mt-0.5 flex items-center gap-2 text-[11px] text-slate-500">
+                            <span className="rounded bg-slate-100 px-1.5 py-0.5 font-medium text-slate-600">
+                              {mat.code}
+                            </span>
+                            <span>Đơn vị: {mat.unit}</span>
                           </div>
                         </td>
-                        <td className="py-2.5 px-3.5 font-semibold text-slate-800 whitespace-nowrap">
-                          {totalStock} {mat.unit}
+                        <td className="py-3 px-4 font-bold text-slate-800 whitespace-nowrap">
+                          {totalStock}{" "}
+                          <span className="text-xs font-normal text-slate-500">{mat.unit}</span>
                         </td>
-                        <td className="py-2 px-3.5 whitespace-nowrap">
-                          <div className="inline-flex items-center gap-1">
+                        <td className="py-2.5 px-4 whitespace-nowrap">
+                          <div className="flex flex-wrap items-center gap-1.5">
                             <button
                               type="button"
                               onClick={() => stepQuantity(mat.id, totalStock, -1)}
@@ -469,13 +519,25 @@ export default function MaterialIssuancePanel({
                             >
                               <Plus className="h-3.5 w-3.5" />
                             </button>
+                            {[5, 10].map((step) =>
+                              totalStock >= step ? (
+                                <button
+                                  key={step}
+                                  type="button"
+                                  onClick={() => stepQuantity(mat.id, totalStock, step)}
+                                  className="hidden sm:inline-flex h-7 items-center rounded-md border border-slate-200 bg-slate-50 px-2 text-[11px] font-semibold text-slate-600 hover:border-blue-300 hover:bg-blue-50 hover:text-blue-700 cursor-pointer"
+                                >
+                                  +{step}
+                                </button>
+                              ) : null
+                            )}
                           </div>
                         </td>
-                        <td className="py-2.5 px-3.5 whitespace-nowrap">
+                        <td className="py-3 px-4 whitespace-nowrap">
                           <span
-                            className={`inline-flex rounded-md px-2 py-0.5 text-xs font-bold ${
+                            className={`inline-flex items-center rounded-lg px-2.5 py-1 text-xs font-bold ${
                               qty > 0
-                                ? "bg-emerald-50 text-emerald-700"
+                                ? "bg-emerald-100/80 text-emerald-800"
                                 : "bg-slate-100 text-slate-600"
                             }`}
                           >
@@ -491,7 +553,7 @@ export default function MaterialIssuancePanel({
           </div>
           {feedback && (
             <div
-              className={`flex items-center gap-2 rounded-xl px-3.5 py-2.5 text-xs font-semibold ${
+              className={`flex items-center gap-2 rounded-xl px-4 py-3 text-xs font-semibold ${
                 feedback.type === "ok"
                   ? "bg-emerald-50 text-emerald-800 border border-emerald-200"
                   : "bg-red-50 text-red-800 border border-red-200"
@@ -507,19 +569,24 @@ export default function MaterialIssuancePanel({
           )}
         </form>
       )}
-      <div className="rounded-2xl border border-slate-200 bg-white p-4 sm:p-5 shadow-xs space-y-3.5">
+      <section className="rounded-2xl border border-slate-200/90 bg-white p-5 shadow-xs space-y-4">
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <div className="flex items-center gap-2">
-            <History className="h-4 w-4 text-slate-700" />
-            <h3 className="text-sm font-bold uppercase tracking-wide text-slate-800">
-              Lịch sử cấp vật tư
-            </h3>
+          <div className="flex items-center gap-2.5">
+            <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-slate-100 text-slate-700">
+              <History className="h-4 w-4" />
+            </div>
+            <div>
+              <h3 className="text-sm font-bold text-slate-900">Lịch sử cấp vật tư</h3>
+              <p className="text-xs text-slate-500">
+                Các lần cấp đã lưu và trừ vào tổng tồn kho
+              </p>
+            </div>
           </div>
           {activeRecipient && (
             <button
               type="button"
               onClick={() => setFilterBySelected((v) => !v)}
-              className={`rounded-lg border px-2.5 py-1 text-xs font-medium cursor-pointer ${
+              className={`rounded-xl border px-3 py-1.5 text-xs font-semibold transition cursor-pointer ${
                 filterBySelected
                   ? "border-blue-600 bg-blue-50 text-blue-700"
                   : "border-slate-200 bg-white text-slate-600 hover:bg-slate-50"
@@ -527,45 +594,45 @@ export default function MaterialIssuancePanel({
             >
               {filterBySelected
                 ? `Đang lọc: ${activeRecipient.full_name}`
-                : "Xem tất cả người nhận"}
+                : "Lọc theo người đang chọn"}
             </button>
           )}
         </div>
         <div className="overflow-x-auto rounded-xl border border-slate-200">
           <table className="w-full text-left text-sm">
-            <thead className="bg-slate-50 border-b border-slate-200 text-[11px] font-bold uppercase tracking-wider text-slate-500">
+            <thead className="bg-slate-50/90 border-b border-slate-200 text-[11px] font-bold uppercase tracking-wider text-slate-500">
               <tr>
-                <th className="py-2.5 px-3.5">Ngày</th>
-                <th className="py-2.5 px-3.5">Người được cấp</th>
-                <th className="py-2.5 px-3.5">Vị trí / ghi chú</th>
-                <th className="py-2.5 px-3.5">Vật tư & số lượng đã cấp</th>
+                <th className="py-3 px-4">Ngày cấp</th>
+                <th className="py-3 px-4">Người được cấp</th>
+                <th className="py-3 px-4">Vị trí / ghi chú</th>
+                <th className="py-3 px-4">Vật tư & số lượng đã cấp</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-100">
               {history.length === 0 ? (
                 <tr>
-                  <td colSpan={4} className="py-6 px-3.5 text-center text-xs text-slate-400">
-                    Chưa có lịch sử cấp vật tư.
+                  <td colSpan={4} className="py-8 px-4 text-center text-xs text-slate-400">
+                    Chưa có lịch sử cấp vật tư nào.
                   </td>
                 </tr>
               ) : (
                 history.map((rec) => (
-                  <tr key={rec.id} className="align-top hover:bg-slate-50/50">
-                    <td className="py-3 px-3.5 whitespace-nowrap text-xs font-bold text-slate-800">
+                  <tr key={rec.id} className="align-top hover:bg-slate-50/60">
+                    <td className="py-3.5 px-4 whitespace-nowrap text-xs font-bold text-slate-800">
                       {new Date(rec.issued_at).toLocaleDateString("vi-VN")}
                     </td>
-                    <td className="py-3 px-3.5 font-semibold text-slate-900">
+                    <td className="py-3.5 px-4 font-semibold text-slate-900">
                       {rec.recipient_name}
                     </td>
-                    <td className="py-3 px-3.5 text-xs text-slate-600">
+                    <td className="py-3.5 px-4 text-xs text-slate-600">
                       {rec.work_location || rec.purpose || "—"}
                     </td>
-                    <td className="py-3 px-3.5">
+                    <td className="py-3.5 px-4">
                       <div className="flex flex-wrap gap-1.5">
                         {rec.items.map((item) => (
                           <span
                             key={item.id}
-                            className="inline-flex items-center gap-1 rounded-lg border border-blue-100 bg-blue-50/70 px-2.5 py-1 text-xs text-slate-800"
+                            className="inline-flex items-center gap-1 rounded-lg border border-blue-100 bg-blue-50/80 px-2.5 py-1 text-xs text-slate-800"
                           >
                             <span>{item.material_name}:</span>
                             <strong className="text-blue-700">
@@ -581,7 +648,7 @@ export default function MaterialIssuancePanel({
             </tbody>
           </table>
         </div>
-      </div>
+      </section>
     </div>
   );
 }
