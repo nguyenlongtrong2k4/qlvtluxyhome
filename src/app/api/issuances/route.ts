@@ -30,7 +30,7 @@ export async function GET(req: NextRequest) {
       LEFT JOIN recipients r ON r.id = i.recipient_id
       ${whereSql}
       ORDER BY i.issued_at DESC, i.id DESC
-      LIMIT 150
+      LIMIT 200
       `,
       params
     );
@@ -47,7 +47,8 @@ export async function GET(req: NextRequest) {
         m.code AS material_code,
         m.name AS material_name,
         m.unit,
-        ii.quantity
+        ii.quantity,
+        ii.unit_price
       FROM issuance_items ii
       JOIN materials m ON m.id = ii.material_id
       WHERE ii.issuance_id IN (?)
@@ -68,7 +69,7 @@ export async function GET(req: NextRequest) {
     }));
     return NextResponse.json({ issuances: data });
   } catch (error) {
-    const message = error instanceof Error ? error.message : "Lỗi tải lịch sử cấp vật tư";
+    const message = error instanceof Error ? error.message : "Lỗi tải lịch sử cấp";
     return NextResponse.json({ error: message }, { status: 500 });
   }
 }
@@ -84,7 +85,7 @@ export async function POST(req: NextRequest) {
     const issuedDateRaw = String(body.issued_date || "").trim();
     const items = Array.isArray(body.items) ? (body.items as IssuancePayloadItem[]) : [];
     if (!recipientId) {
-      return NextResponse.json({ error: "Vui lòng chọn tổ đội thi công." }, { status: 400 });
+      return NextResponse.json({ error: "Vui lòng chọn người được cấp." }, { status: 400 });
     }
     const validItems = items
       .map((it) => ({
@@ -99,7 +100,7 @@ export async function POST(req: NextRequest) {
           it.quantity > 0
       );
     if (!validItems.length) {
-      return NextResponse.json({ error: "Nhập ít nhất một loại vật tư có số lượng lớn hơn 0." }, { status: 400 });
+      return NextResponse.json({ error: "Nhập số lượng cấp lớn hơn 0 cho ít nhất 1 vật tư." }, { status: 400 });
     }
     let issuedAtDate = new Date();
     if (issuedDateRaw) {
@@ -113,6 +114,14 @@ export async function POST(req: NextRequest) {
       }
     }
     await conn.beginTransaction();
+    const [recRows] = await conn.query<RowDataPacket[]>(
+      `SELECT id, full_name FROM recipients WHERE id = ? AND is_deleted = 0 LIMIT 1`,
+      [recipientId]
+    );
+    if (!recRows.length) {
+      await conn.rollback();
+      return NextResponse.json({ error: "Không tìm thấy người được cấp." }, { status: 404 });
+    }
     const materialIds = validItems.map((i) => i.material_id);
     const [dbMaterials] = await conn.query<RowDataPacket[]>(
       `
@@ -173,7 +182,7 @@ export async function POST(req: NextRequest) {
         code: mat.code,
         name: mat.name,
         unit: mat.unit,
-        taken_quantity: qty,
+        issued_quantity: qty,
         before_stock: beforeStock,
         after_stock: afterStock,
       });
@@ -189,6 +198,7 @@ export async function POST(req: NextRequest) {
         JSON.stringify({
           code,
           recipient_id: recipientId,
+          recipient_name: recRows[0].full_name,
           purpose,
           work_location: workLocation,
           issued_at: issuedAtDate.toISOString(),
@@ -200,13 +210,14 @@ export async function POST(req: NextRequest) {
     return NextResponse.json(
       {
         id: issuanceId,
-        message: "Đã lưu số lượng cấp hôm nay và trừ tồn kho tổng.",
+        code,
+        message: "Đã cấp vật tư, trừ tồn kho tổng và lưu lịch sử.",
       },
       { status: 201 }
     );
   } catch (error) {
     await conn.rollback();
-    const message = error instanceof Error ? error.message : "Lỗi khi lưu cấp vật tư";
+    const message = error instanceof Error ? error.message : "Lỗi khi cấp vật tư";
     return NextResponse.json({ error: message }, { status: 500 });
   } finally {
     conn.release();
